@@ -37,8 +37,26 @@ func get(t *testing.T, h http.Handler, path string, upgrade bool) *httptest.Resp
 
 func TestWebSocketsGoToTheBridge(t *testing.T) {
 	h := New(bridge, webDir(t), nil)
-	for _, path := range []string{"/ws", "/"} {
-		if body := get(t, h, path, true).Body.String(); body != "bridge" {
+	if body := get(t, h, "/ws", true).Body.String(); body != "bridge" {
+		t.Errorf("/ws upgrade: got %q", body)
+	}
+}
+
+// A proxy that drops the Upgrade header: a clear 426, not the app's page
+// with 200 ("unexpected response code: 200" in the browser).
+func TestWsWithoutUpgradeIsRefused(t *testing.T) {
+	h := New(bridge, webDir(t), nil)
+	if w := get(t, h, "/ws", false); w.Code != http.StatusUpgradeRequired {
+		t.Errorf("/ws without upgrade: %d %q", w.Code, w.Body.String())
+	}
+}
+
+// A proxy that sends "Upgrade: websocket" on every request: pages still
+// load (the bridge would refuse them, a page load has no Origin).
+func TestUpgradeElsewhereGetsThePage(t *testing.T) {
+	h := New(bridge, webDir(t), nil)
+	for _, path := range []string{"/", "/some/route"} {
+		if body := get(t, h, path, true).Body.String(); !strings.Contains(body, "app") {
 			t.Errorf("%s upgrade: got %q", path, body)
 		}
 	}

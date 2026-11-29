@@ -1,5 +1,5 @@
 // Package site serves the web app and the bridge from one origin:
-// WebSocket upgrades go to the bridge, everything else to the built web app.
+// /ws goes to the bridge, everything else to the built web app.
 package site
 
 import (
@@ -29,7 +29,15 @@ func New(bridge http.Handler, webDir string, brand func() Brand) http.Handler {
 	files := http.FileServer(http.Dir(webDir))
 	gz := &gzipCache{files: map[string]*gzipFile{}}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
+		// Only /ws is the bridge (all clients connect there). A wrong proxy
+		// then shows clearly: no Upgrade on /ws gets 426, an Upgrade on
+		// every request does not turn page loads into refused sockets.
+		if r.URL.Path == "/ws" {
+			if !strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
+				w.Header().Set("Upgrade", "websocket") // 426 names the protocol (RFC 9110)
+				http.Error(w, "WebSocket only: does your proxy pass the Upgrade header?", http.StatusUpgradeRequired)
+				return
+			}
 			bridge.ServeHTTP(w, r)
 			return
 		}
