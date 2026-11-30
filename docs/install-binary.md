@@ -94,9 +94,11 @@ firewall, so only the proxy reaches it.
 Kallisti needs its own (sub)domain: it cannot run under a path such as
 `example.org/chat`.
 
-### nginx (or another proxy)
+### nginx (or another proxy, like openresty)
 
 ```
+map $http_upgrade $connection_upgrade { default upgrade; "" close; }
+
 server {
     listen 443 ssl;
     server_name chat.example.org;
@@ -105,13 +107,30 @@ server {
     location / {
         proxy_pass http://127.0.0.1:8080;
         proxy_http_version 1.1;      # WebSockets
+        proxy_pass_request_headers on;
         proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "upgrade";
+        proxy_set_header Connection $connection_upgrade;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 }
+```
+
+### Apache httpd
+You'll need the `mod_proxy` and `mod_proxy_http` modules, for older versions,
+if you are insane, also add `mod_proxy_wstunnel`
+
+```
+<VirtualHost *:443>
+ServerName chat.example.org
+SSLEngine on
+# SSLCertificateFile ...
+# SSLCertificateKeyFile ...
+ProxyPreserveHost On
+ProxyPass / http://127.0.0.1:8080;
+ProxyPassReverse / http://127.0.0.1:8080;
+</VirtualHost>
 ```
 
 The default read timeout (60 s) is enough: the server pings each connection
