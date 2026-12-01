@@ -3162,3 +3162,7 @@ A read-only scan of `server/` (issue #35) found 16 candidates; cortexobscura (ja
 ## 2026-11-27: Server on Go 1.27.4
 
 The server's `go.mod` now says `go 1.27.4` and the `Dockerfile` builds on `golang:1.27-alpine`. CI reads the version from `go.mod`, so CI and the image are on the same release line. The README and `docs/install-binary.md` name Go 1.27.4 as the minimum. The measured effect on speed was mixed, so this is not done for performance.
+
+## 2026-11-29: Only /ws is the bridge
+
+The site handler sent every request with `Upgrade: websocket` to the bridge, on any path. A user behind nginx hit both sides of that: without the Upgrade header, `/ws` got the app page with 200 (the browser said "unexpected response code: 200"); with nginx sending `Upgrade: websocket` on every request, page loads went to the bridge, which refused them for their empty Origin ("origin not allowed" as the page). Now only `/ws` is the bridge: there without an Upgrade header the answer is 426, and an Upgrade header elsewhere is ignored. All clients since v0.9.0 connect to `/ws` (web, Android, desktop; streams have their own `/api/stream`).
