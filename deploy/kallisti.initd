@@ -1,12 +1,8 @@
 #!/sbin/openrc-run
 # OpenRC script for Kallisti
-#
-# Loading environment variables from OpenRC is
-# quite a botch unless you pre-define some variables
-# here and override them in conf.d
-#
-# It also needs an 'export' for everything :/
-# ~Shin'ya Minazuki
+
+set -a; . /etc/kallisti.env; set +a
+
 supervisor="supervise-daemon"
 command="/opt/kallisti/kallisti"
 description="Kallisti (web app, voice and text chat on Mumble)"

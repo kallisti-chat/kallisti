@@ -107,7 +107,6 @@ server {
     location / {
         proxy_pass http://127.0.0.1:8080;
         proxy_http_version 1.1;      # WebSockets
-        proxy_pass_request_headers on;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $connection_upgrade;
         proxy_set_header Host $host;
@@ -118,8 +117,9 @@ server {
 ```
 
 ### Apache httpd
-You'll need the `mod_proxy` and `mod_proxy_http` modules, for older versions,
-if you are insane, also add `mod_proxy_wstunnel`
+
+You'll need the `mod_proxy` and `mod_proxy_http` modules, for older versions (<=2.4.47),
+also add `mod_proxy_wstunnel`
 
 ```
 <VirtualHost *:443>
@@ -128,8 +128,9 @@ SSLEngine on
 # SSLCertificateFile ...
 # SSLCertificateKeyFile ...
 ProxyPreserveHost On
-ProxyPass / http://127.0.0.1:8080;
-ProxyPassReverse / http://127.0.0.1:8080;
+ProxyPass / http://127.0.0.1:8080/ upgrade=websocket
+ProxyPassReverse / http://127.0.0.1:8080/
+RequestHeader set X-Forwarded-Proto "https"
 </VirtualHost>
 ```
 
