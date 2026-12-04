@@ -93,7 +93,12 @@ func TestCompiledMatches(t *testing.T) {
 		'M': {true: "Guests cannot mention @everyone or @here: log in or make an account", false: "New accounts can mention @everyone or @here after 10 minutes"},
 		'R': {true: "Guests can send one message every 5 seconds", false: "New accounts can send one message every 5 seconds"},
 	}
-	authors := []Author{{}, {Staff: true}, {Guest: true}, {Since: now.Add(-time.Minute)}}
+	// The guest and the new account are limited where the rules have
+	// limits, the account from before the rules is not.
+	authors := []struct {
+		Author
+		limited bool
+	}{{Author{}, false}, {Author{Staff: true}, false}, {Author{Guest: true}, true}, {Author{Since: now.Add(-time.Minute)}, true}}
 	for i, r := range rules {
 		c, w := Compile(r), want[i]
 		for _, text := range texts {
@@ -124,11 +129,11 @@ func TestCompiledMatches(t *testing.T) {
 						want = ErrWord
 					case domain:
 						want = ErrDomain
-					case Limited(r, a, now) && codes[j] != '-':
+					case a.limited && r.NewMinutes > 0 && codes[j] != '-':
 						want = errors.New(limits[codes[j]][a.Guest])
 					}
-					if got := c.Check(a, m, now, now.Add(-time.Second)); fmt.Sprint(got) != fmt.Sprint(want) {
-						t.Errorf("rules %d, %+v, %+v: %v, want %v", i, a, m, got, want)
+					if got := c.Check(a.Author, m, now, now.Add(-time.Second)); fmt.Sprint(got) != fmt.Sprint(want) {
+						t.Errorf("rules %d, %+v, %+v: %v, want %v", i, a.Author, m, got, want)
 					}
 				}
 			}
