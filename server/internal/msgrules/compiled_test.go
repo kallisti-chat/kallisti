@@ -1,96 +1,17 @@
 package msgrules
 
 import (
+	"errors"
 	"fmt"
+	"maps"
 	"slices"
-	"strconv"
-	"strings"
 	"testing"
 	"time"
 )
 
-// The matching as it was before the rules were compiled, each entry
-// folded or converted for each message: compiled rules match the same.
-
-func oldBlockedWord(blocked []string, text string) bool {
-	return len(blocked) > 0 && len(find(entries(blocked, func(s string) string { return s }), text, false)) > 0
-}
-
-func oldBlockedDomain(blocked []string, text string) bool {
-	if len(blocked) == 0 {
-		return false
-	}
-	decoded := percent.ReplaceAllStringFunc(text, func(p string) string {
-		b, _ := strconv.ParseUint(p[1:], 16, 8)
-		return string([]byte{byte(b)})
-	})
-	for _, h := range hostPattern.FindAllString(clean(text+" "+decoded), -1) {
-		host, _ := domain(h)
-		for _, b := range blocked {
-			if d, ok := domain(b); ok && (host == d || strings.HasSuffix(host, "."+d)) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-func oldCheck(r Rules, a Author, m Message, now, last time.Time) error {
-	if a.Staff {
-		return nil
-	}
-	if oldBlockedWord(r.Words, m.Text) {
-		return ErrWord
-	}
-	if oldBlockedDomain(r.Domains, m.Text) {
-		return ErrDomain
-	}
-	if !Limited(r, a, now) {
-		return nil
-	}
-	refuse := func(what string) error {
-		if a.Guest {
-			return fmt.Errorf("Guests cannot %s: log in or make an account", what)
-		}
-		return fmt.Errorf("New accounts can %s after %d minutes", what, r.NewMinutes)
-	}
-	switch {
-	case m.Upload:
-		return refuse("upload files")
-	case linkPattern.MatchString(clean(m.Text)):
-		return refuse("post links")
-	case m.MentionAll:
-		return refuse("mention @everyone or @here")
-	case m.Post && now.Sub(last) < Interval:
-		who := "New accounts"
-		if a.Guest {
-			who = "Guests"
-		}
-		return fmt.Errorf("%s can send one message every %d seconds", who, int(Interval/time.Second))
-	}
-	return nil
-}
-
-func oldReplace(r Rules, text string, pick func(int) int) string {
-	if len(r.Replacements) == 0 {
-		return text
-	}
-	keep := kept.FindAllStringIndex(text, -1)
-	var b strings.Builder
-	last := 0
-	for _, m := range find(entries(r.Replacements, func(p Replacement) string { return p.Phrase }), text, true) {
-		if slices.ContainsFunc(keep, func(k []int) bool { return m.start < k[1] && k[0] < m.end }) {
-			continue
-		}
-		with := r.Replacements[m.entry].With
-		b.WriteString(text[last:m.start])
-		b.WriteString(sameCase(text[m.start:m.end], with[pick(len(with))]))
-		last = m.end
-	}
-	return b.String() + text[last:]
-}
-
-func TestCompiledMatchesTheSame(t *testing.T) {
+// Compiled rules match as the table says, for each set of rules and
+// text: the texts not listed are not refused and not changed.
+func TestCompiledMatches(t *testing.T) {
 	full := benchRules(t, maxEntries)
 	full.Words[len(full.Words)-1] = "spam" // the last entry at the cap
 	full.Domains[len(full.Domains)-1] = "bücher.example"
@@ -124,40 +45,94 @@ func TestCompiledMatchesTheSame(t *testing.T) {
 		"spam499.example", "www.spam250.example/x", "badword498 bad phrase499", "silly thing498 and Silly Thing2",
 		benchText, benchLinks,
 	}
-	authors := []Author{{}, {Staff: true}, {Guest: true}, {Since: now.Add(-time.Minute)}}
-	words, domains, replaced := 0, 0, 0 // the table has matches
-	for i, r := range rules {
-		c := Compile(r)
-		for _, text := range texts {
-			got, want := blockedWord(c.words, text), oldBlockedWord(r.Words, text)
-			if got != want {
-				t.Errorf("rules %d, %q: word %v, was %v", i, text, got, want)
-			} else if got {
-				words++
-			}
-			got, want = blockedDomain(c.domains, text), oldBlockedDomain(r.Domains, text)
-			if got != want {
-				t.Errorf("rules %d, %q: domain %v, was %v", i, text, got, want)
-			} else if got {
-				domains++
-			}
-			if got, want := c.Replace(text, picks(1, 0)), oldReplace(r, text, picks(1, 0)); got != want {
-				t.Errorf("rules %d, %q: replaced %q, was %q", i, text, got, want)
-			} else if got != text {
-				replaced++
-			}
-			for _, a := range authors {
-				for _, m := range []Message{{Text: text}, {Text: text, Post: true}, {Text: text, Upload: true}, {Text: text, MentionAll: true}} {
-					got, want := fmt.Sprint(c.Check(a, m, now, now.Add(-time.Second))), fmt.Sprint(oldCheck(r, a, m, now, now.Add(-time.Second)))
-					if got != want {
-						t.Errorf("rules %d, %+v, %+v: %s, want %s", i, a, m, got, want)
-					}
+	want := []struct {
+		words, domains []string          // refused
+		replaced       map[string]string // with picks(1, 0)
+		links          []string          // refused as links when limited
+	}{
+		{}, // 0
+		{}, // 1
+		{ // 2
+			words: []string{"this is spam", "SPAM!", "s p a m", "s.p.a.m!", "ѕраm", "ЅΡΑМ", "𝐬𝐩𝐚𝐦", "ｓｐａｍ", "s\u200bpam", "spㅤam", "spaaam", "STRASSE", "CAFÉ", "café", "これは広告です", "НАХ", "ВОТ", "buy   now", "buy\nnow", "what a nice ass", "Nice ass!", "NICE ASS", "a.s.s.", "аss", "kick-ass", "||nice ass||", "`nice ass` ```\nass\n``` :nice_ass: @ass #ass", "<:nice_ass:12> 12", "**nice** ass", "nice - ass", "see https://spam.example/x", "spam.example", "SPAM.EXAMPLE", "https://www.spam.example", "https://a.b.spam.example:8080/", "https://spam.example.org", "[click](https://spam.example/x)", "https://good.example@spam.example/", "spam。example", "spam\u200b.example", "ｓｐａｍ．ｅｘａｍｐｌｅ", "https://spam%2Eexample/", "https://אa.spam.example/", "spam example", "ok.example and ok.example and spam.example", "spam.example spam.example"},
+		},
+		{ // 3
+			domains: []string{"see https://spam.example/x", "spam.example", "SPAM.EXAMPLE", "https://www.spam.example", "https://a.b.spam.example:8080/", "[click](https://spam.example/x)", "https://good.example@spam.example/", "spam。example", "spam\u200b.example", "ｓｐａｍ．ｅｘａｍｐｌｅ", "https://BÜCHER.example/", "https://xn--bcher-kva.example/", "https://buy.cheap.xyz", "https://spam%2Eexample/", "https://אa.spam.example/", "x.wild.example", "ok.example and ok.example and spam.example", "spam.example spam.example", benchLinks},
+		},
+		{ // 4
+			domains: []string{"see https://spam.example/x", "spam.example", "SPAM.EXAMPLE", "https://www.spam.example", "https://a.b.spam.example:8080/", "[click](https://spam.example/x)", "https://good.example@spam.example/", "spam。example", "spam\u200b.example", "ｓｐａｍ．ｅｘａｍｐｌｅ", "https://spam%2Eexample/", "https://אa.spam.example/", "ok.example and ok.example and spam.example", "spam.example spam.example"},
+		},
+		{ // 5
+			replaced: map[string]string{"これは広告です": "これは宣伝です", "what a nice ass": "what a lovely posterior", "Nice ass!": "Lovely posterior!", "NICE ASS": "LOVELY POSTERIOR", "a.s.s.": "behind.", "аss": "behind", "kick-ass": "kick-behind", "||nice ass||": "||lovely posterior||", "<:nice_ass:12> 12": "<:nice_ass:12> twelve", "**nice** ass": "**nice** behind", "nice - ass": "lovely posterior"},
+		},
+		{ // 6
+			words:    []string{"this is spam", "SPAM!", "s p a m", "s.p.a.m!", "ѕраm", "ЅΡΑМ", "𝐬𝐩𝐚𝐦", "ｓｐａｍ", "s\u200bpam", "spㅤam", "spaaam", "see https://spam.example/x", "spam.example", "SPAM.EXAMPLE", "https://www.spam.example", "https://a.b.spam.example:8080/", "https://spam.example.org", "[click](https://spam.example/x)", "https://good.example@spam.example/", "spam。example", "spam\u200b.example", "ｓｐａｍ．ｅｘａｍｐｌｅ", "https://spam%2Eexample/", "https://אa.spam.example/", "spam example", "ok.example and ok.example and spam.example", "spam.example spam.example"},
+			domains:  []string{"see https://spam.example/x", "spam.example", "SPAM.EXAMPLE", "https://www.spam.example", "https://a.b.spam.example:8080/", "[click](https://spam.example/x)", "https://good.example@spam.example/", "spam。example", "spam\u200b.example", "ｓｐａｍ．ｅｘａｍｐｌｅ", "https://spam%2Eexample/", "https://אa.spam.example/", "ok.example and ok.example and spam.example", "spam.example spam.example"},
+			replaced: map[string]string{"this is spam": "this is ham", "SPAM!": "HAM!", "s p a m": "ham", "s.p.a.m!": "ham!", "ѕраm": "ham", "ЅΡΑМ": "HAM", "𝐬𝐩𝐚𝐦": "ham", "ｓｐａｍ": "ham", "s\u200bpam": "ham", "spㅤam": "ham", "spaaam": "ham", "spam.example": "ham.example", "SPAM.EXAMPLE": "HAM.EXAMPLE", "spam。example": "ham。example", "spam\u200b.example": "ham\u200b.example", "ｓｐａｍ．ｅｘａｍｐｌｅ": "ham．ｅｘａｍｐｌｅ", "spam example": "ham example", "ok.example and ok.example and spam.example": "ok.example and ok.example and ham.example", "spam.example spam.example": "ham.example ham.example"},
+			links:    []string{"https://BÜCHER.example/", "https://xn--bcher-kva.example/", "https://buy.cheap.xyz", "www.spam250.example/x", benchLinks},
+		},
+		{ // 7
+			words:    []string{"this is spam", "SPAM!", "s p a m", "s.p.a.m!", "ѕраm", "ЅΡΑМ", "𝐬𝐩𝐚𝐦", "ｓｐａｍ", "s\u200bpam", "spㅤam", "spaaam", "see https://spam.example/x", "spam.example", "SPAM.EXAMPLE", "https://www.spam.example", "https://a.b.spam.example:8080/", "https://spam.example.org", "[click](https://spam.example/x)", "https://good.example@spam.example/", "spam。example", "spam\u200b.example", "ｓｐａｍ．ｅｘａｍｐｌｅ", "https://spam%2Eexample/", "https://אa.spam.example/", "spam example", "ok.example and ok.example and spam.example", "spam.example spam.example", "badword498 bad phrase499"},
+			domains:  []string{"https://BÜCHER.example/", "https://xn--bcher-kva.example/", "spam499.example", "www.spam250.example/x", benchLinks},
+			replaced: map[string]string{"silly thing498 and Silly Thing2": "nice thing498 and Nice thing2"},
+		},
+	}
+	for i, w := range want {
+		for _, list := range [][]string{w.words, w.domains, w.links, slices.Collect(maps.Keys(w.replaced))} {
+			for _, text := range list {
+				if !slices.Contains(texts, text) {
+					t.Errorf("rules %d: %q is not a text of the test", i, text)
 				}
 			}
 		}
 	}
-	if words < 20 || domains < 20 || replaced < 10 {
-		t.Errorf("few matches: %d words, %d domains, %d replaced", words, domains, replaced)
+	// The limits, for a guest and a new account: a message, a post, an
+	// upload and a mention of everyone.
+	limits := map[byte]map[bool]string{
+		'U': {true: "Guests cannot upload files: log in or make an account", false: "New accounts can upload files after 10 minutes"},
+		'L': {true: "Guests cannot post links: log in or make an account", false: "New accounts can post links after 10 minutes"},
+		'M': {true: "Guests cannot mention @everyone or @here: log in or make an account", false: "New accounts can mention @everyone or @here after 10 minutes"},
+		'R': {true: "Guests can send one message every 5 seconds", false: "New accounts can send one message every 5 seconds"},
+	}
+	authors := []Author{{}, {Staff: true}, {Guest: true}, {Since: now.Add(-time.Minute)}}
+	for i, r := range rules {
+		c, w := Compile(r), want[i]
+		for _, text := range texts {
+			word, domain := slices.Contains(w.words, text), slices.Contains(w.domains, text)
+			if got := blockedWord(c.words, text); got != word {
+				t.Errorf("rules %d, %q: word %v, want %v", i, text, got, word)
+			}
+			if got := blockedDomain(c.domains, text); got != domain {
+				t.Errorf("rules %d, %q: domain %v, want %v", i, text, got, domain)
+			}
+			replaced, ok := w.replaced[text]
+			if !ok {
+				replaced = text
+			}
+			if got := c.Replace(text, picks(1, 0)); got != replaced {
+				t.Errorf("rules %d, %q: replaced %q, want %q", i, text, got, replaced)
+			}
+			codes := "-RUM"
+			if slices.Contains(w.links, text) {
+				codes = "LLUL"
+			}
+			for _, a := range authors {
+				for j, m := range []Message{{Text: text}, {Text: text, Post: true}, {Text: text, Upload: true}, {Text: text, MentionAll: true}} {
+					var want error
+					switch {
+					case a.Staff:
+					case word:
+						want = ErrWord
+					case domain:
+						want = ErrDomain
+					case Limited(r, a, now) && codes[j] != '-':
+						want = errors.New(limits[codes[j]][a.Guest])
+					}
+					if got := c.Check(a, m, now, now.Add(-time.Second)); fmt.Sprint(got) != fmt.Sprint(want) {
+						t.Errorf("rules %d, %+v, %+v: %v, want %v", i, a, m, got, want)
+					}
+				}
+			}
+		}
 	}
 }
 
