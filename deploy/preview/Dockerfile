@@ -5,7 +5,8 @@ RUN go mod download
 COPY deploy/preview/ ./
 RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /preview-controller ./cmd/controller
 
-FROM docker.io/library/golang:1.26-alpine AS bootstrap
+# the server module needs go 1.27.4 (server/go.mod); the image does not fetch a newer toolchain.
+FROM docker.io/library/golang:1.27-alpine AS bootstrap
 WORKDIR /src
 COPY server/go.mod server/go.sum ./
 RUN go mod download
