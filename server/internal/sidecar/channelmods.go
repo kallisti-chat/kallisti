@@ -74,7 +74,7 @@ func (c *Conn) channelTimeOut(id mumble.Identity, req request) {
 
 // channelTimedOut refuses chat requests in a chat where the user has a
 // channel time-out (typing quietly). The chat is the request's channel,
-// or its message's.
+// or its message's; only its readers hear of the time-out.
 func (c *Conn) channelTimedOut(id mumble.Identity, req request) bool {
 	h := c.hub
 	channel := req.Channel
@@ -90,6 +90,11 @@ func (c *Conn) channelTimedOut(id mumble.Identity, req request) bool {
 		return false
 	}
 	until, out := h.voice.ChannelTimedOut(id.Session, h.mumbleOf(ch))
+	if out && !h.may(id, ch, false) {
+		// Not a reader (any more): nothing about the chat here. The request
+		// is refused later, as for a message or channel that is not there.
+		return false
+	}
 	if out && req.Type != "typing" {
 		c.sendError("you are timed out in this channel until " + until.UTC().Format("2006-01-02 15:04") + " UTC")
 	}
