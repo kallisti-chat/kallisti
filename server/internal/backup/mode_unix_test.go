@@ -38,17 +38,25 @@ func TestBackupIsReadableByItsOwnerOnly(t *testing.T) {
 	if mode := info.Mode().Perm(); mode != 0o600 {
 		t.Fatalf("mode %o", mode)
 	}
-	copy, _ := sql.Open("sqlite", path)
-	defer copy.Close()
-	var v string
-	if err := copy.QueryRow(`SELECT v FROM t`).Scan(&v); err != nil || v != "hello" {
+	read := func() (v string, err error) {
+		copy, err := sql.Open("sqlite", "file:"+path+"?mode=ro")
+		if err != nil {
+			return "", err
+		}
+		defer copy.Close()
+		err = copy.QueryRow(`SELECT v FROM t`).Scan(&v)
+		return v, err
+	}
+	if v, err := read(); err != nil || v != "hello" {
 		t.Fatalf("copy: %q %v", v, err)
 	}
-	// A second copy in the same second does not replace the first.
+	// A second copy in the same second does not replace the first (read
+	// anew from its name: an open file outlives its name).
+	db.Exec(`UPDATE t SET v = 'later'`)
 	if again, err := Run(db, out, 3, time.Date(2026, 10, 1, 3, 0, 0, 0, time.UTC)); err == nil {
 		t.Fatalf("a copy over a copy: %q", again)
 	}
-	if err := copy.QueryRow(`SELECT v FROM t`).Scan(&v); err != nil || v != "hello" {
+	if v, err := read(); err != nil || v != "hello" {
 		t.Fatalf("the first copy after a second: %q %v", v, err)
 	}
 }
