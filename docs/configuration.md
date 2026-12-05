@@ -56,7 +56,8 @@ brackets.
   Changes apply to new uploads only. When off, original filenames are kept
   (with the usual filename sanitization). When on, images get a suitable image
   extension; other files keep their extension when it is a plain one (up to 8
-  letters or digits, as `.mp4`), else they get none. Spoiler markers are
+  letters or digits, as `.mp4`), else they get none. Any last dot-word that
+  looks like an extension is kept: `salary.john` becomes `<random>.john`. Spoiler markers are
   preserved. Existing uploads, file contents and metadata (including EXIF) are
   not changed. Docker and Helm deployments can supply
   `UPLOAD_RANDOM_IMAGE_NAMES=1` through their container environment.
