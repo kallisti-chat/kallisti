@@ -45,20 +45,22 @@ brackets.
   in front of a Murmur it is read at each start.
 - `UPLOAD_DIR` (`uploads`), `UPLOAD_MAX_MB` (10 per file),
   `UPLOAD_QUOTA_MB` (100 per user per day).
-- `UPLOAD_RANDOM_IMAGE_NAMES=1` (off by default): replace original image
-  filenames with 12 random hexadecimal characters and a suitable extension.
-  With the built-in Mumble server, admins can change **Randomize image filenames**
+- `UPLOAD_RANDOM_IMAGE_NAMES=1` (off by default): replace the original
+  filenames of uploads (images, videos and other files) with 12 random
+  hexadecimal characters and an extension.
+  With the built-in Mumble server, admins can change **Randomize upload filenames**
   in the web client's server settings. The environment supplies the initial
   default until an admin saves a choice; the saved value then wins, including
   an explicit off, and survives restarts. With `MUMBLE_HOST` set, the environment
   variable alone controls this behavior.
   Changes apply to new uploads only. When off, original filenames are kept
-  (with the usual filename sanitization). When on, detected pictures, common
-  image extensions and uploads declared as images are renamed; an unrecognized
-  image with neither an image extension nor an image content type can retain
-  its name. Spoiler markers are preserved. Existing uploads, image contents and
-  metadata (including EXIF) are not changed. Docker and Helm deployments can
-  supply `UPLOAD_RANDOM_IMAGE_NAMES=1` through their container environment.
+  (with the usual filename sanitization). When on, images get a suitable image
+  extension; other files keep their extension when it is a plain one (up to 8
+  letters or digits, as `.mp4`), else they get none. Any last dot-word that
+  looks like an extension is kept: `salary.john` becomes `<random>.john`. Spoiler markers are
+  preserved. Existing uploads, file contents and metadata (including EXIF) are
+  not changed. Docker and Helm deployments can supply
+  `UPLOAD_RANDOM_IMAGE_NAMES=1` through their container environment.
 - `EXPERIMENTAL_PRIVATE_ROOM_MEDIA=1` (off by default): files of private
   rooms only for who may read the room (built-in server only). See
   [private-room media](#private-room-media-experiment).
