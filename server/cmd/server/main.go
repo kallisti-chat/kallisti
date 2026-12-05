@@ -288,7 +288,7 @@ func run() error {
 	accounts.Revoke = b.Revoke
 
 	if cfg.BackupDir != "" {
-		go backup.Daily(db.DB(), cfg.BackupDir, cfg.BackupKeep)
+		go backup.Daily(cfg.DBPath, cfg.BackupDir, cfg.BackupKeep)
 	}
 	go func() {
 		for range time.Tick(time.Minute) {
@@ -355,8 +355,7 @@ func run() error {
 			Library: builtinServer.recordings, Redeem: builtinServer.recordingTokens.Redeem, MayDownload: builtinServer.srv.MayRecord,
 		})
 	}
-	// WebSocket upgrades (the client uses /ws) go to the bridge, everything
-	// else to the web app.
+	// /ws goes to the bridge, everything else to the web app.
 	mux.Handle("/", site.New(b, cfg.WebDir, brand))
 
 	ln, err := net.Listen("tcp", fmt.Sprintf(":%d", cfg.ListenPort))

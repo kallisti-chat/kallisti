@@ -170,7 +170,18 @@ type Media struct {
 	Duration      int64
 }
 
-type Store struct{ db *sql.DB }
+// Store has two handles on the database. db is the one connection that
+// writes, and still reads most things. rdb only reads, on a few
+// connections of its own: the reads that are long or frequent go there
+// (see readers), so they wait neither for each other nor for a write, and
+// a write does not wait for them. A read on rdb sees every write that
+// returned before it started (WAL). In memory there is one connection, and
+// rdb is db.
+type Store struct{ db, rdb *sql.DB }
+
+// readers is how many connections read at once, next to the one that
+// writes.
+const readers = 2
 
 // DB is the database, for other parts that keep their tables in the same
 // file (the built-in Mumble server).
@@ -212,6 +223,8 @@ CREATE TABLE IF NOT EXISTS messages (
 	verified   INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS messages_by_channel ON messages(channel_id, id);
+-- A search by author (see Search); lower() as there, so the index matches.
+CREATE INDEX IF NOT EXISTS messages_by_author ON messages(lower(author), channel_id, id);
 -- The upload limit sums an author's recent uploads on each upload.
 CREATE INDEX IF NOT EXISTS uploads_by_author ON uploads(author, created_at);
 -- Counters; last_message_id: the highest message id ever given.
@@ -246,7 +259,15 @@ CREATE TABLE IF NOT EXISTS sessions (
 	account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
 	expires_at INTEGER NOT NULL
 );
+-- Finding an account's sessions: push delivery, ending the other sessions.
+CREATE INDEX IF NOT EXISTS sessions_by_account ON sessions(account_id);
 `
+
+// walLimit keeps the WAL file from staying large. While a long read is
+// open on another connection the WAL cannot start over and grows with
+// every write; without a limit the file keeps that size for good. With
+// it, it is cut back to 64 MB at the next checkpoint that gets through.
+const walLimit = "&_pragma=journal_size_limit(67108864)"
 
 // Open opens (and creates) the database. ":memory:" is for tests.
 func Open(path string) (*Store, error) {
@@ -254,7 +275,7 @@ func Open(path string) (*Store, error) {
 	// insert does not wait for a full disk sync (the sender's voice waits
 	// behind it on the same connection).
 	dsn := "file:" + path + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)" +
-		"&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)"
+		"&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)" + walLimit
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, err
@@ -270,7 +291,24 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("migrate: %w", err)
 	}
-	return &Store{db: db}, nil
+	rdb := db
+	if path != ":memory:" {
+		// After the schema: a read-only connection cannot make the file.
+		rdb, err = sql.Open("sqlite", "file:"+path+"?mode=ro&_pragma=query_only(1)&_pragma=busy_timeout(5000)")
+		if err == nil {
+			err = rdb.Ping()
+		}
+		if err != nil {
+			if rdb != nil {
+				rdb.Close()
+			}
+			db.Close()
+			return nil, fmt.Errorf("open for reading: %w", err)
+		}
+		rdb.SetMaxOpenConns(readers)
+		rdb.SetMaxIdleConns(readers) // or they are closed and opened again and again
+	}
+	return &Store{db: db, rdb: rdb}, nil
 }
 
 // addColumns adds the columns (name, definition) a table does not have yet.
@@ -576,7 +614,13 @@ func migrate(db *sql.DB) error {
 	return err
 }
 
-func (s *Store) Close() error { return s.db.Close() }
+func (s *Store) Close() error {
+	var rerr error
+	if s.rdb != s.db {
+		rerr = s.rdb.Close()
+	}
+	return errors.Join(s.db.Close(), rerr)
+}
 
 // VoiceChat is the hidden channel that holds a voice channel's chat (the
 // Mumble channel id; the built-in server never reuses them), made on first
@@ -875,8 +919,12 @@ func (s *Store) AddMessage(n NewMessage) (Message, error) {
 		}
 	}
 	msgs := []Message{{ID: id, ChannelID: n.ChannelID, Author: n.Author, Verified: n.Verified, AuthorID: authorID, Text: n.Text, CreatedAt: n.At, Sticker: ms, Reply: quote, MentionAll: n.MentionAll, NoPing: n.NoPing, Webhook: n.Webhook, Bot: n.Bot}}
-	if err := withUploads(tx, msgs); err != nil {
-		return Message{}, err
+	// Only a message with files, or a quote that may have one, has any to
+	// load.
+	if len(n.Uploads) > 0 || quote != nil {
+		if err := withUploads(tx, msgs); err != nil {
+			return Message{}, err
+		}
 	}
 	if n.Poll != nil {
 		if err := withPolls(tx, msgs); err != nil {
@@ -1103,8 +1151,13 @@ func scanMessage(row interface{ Scan(...any) error }) (Message, error) {
 // History returns up to limit messages before beforeID (0: the newest),
 // oldest first, with their attachments.
 func (s *Store) History(channelID, beforeID int64, limit int) ([]Message, error) {
-	rows, err := s.db.Query(messageSelect+`WHERE m.channel_id = ? AND (? = 0 OR m.id < ?) ORDER BY m.id DESC LIMIT ?`,
-		channelID, beforeID, beforeID, limit)
+	// Two forms: with an OR, SQLite would not use the id bound as an index
+	// range and would walk down from the newest message.
+	where, args := `m.channel_id = ?`, []any{channelID}
+	if beforeID != 0 {
+		where, args = where+` AND m.id < ?`, append(args, beforeID)
+	}
+	rows, err := s.rdb.Query(messageSelect+`WHERE `+where+` ORDER BY m.id DESC LIMIT ?`, append(args, limit)...)
 	if err != nil {
 		return nil, err
 	}
@@ -1125,7 +1178,7 @@ func (s *Store) History(channelID, beforeID int64, limit int) ([]Message, error)
 }
 
 func (s *Store) MessageByID(id int64) (Message, error) {
-	m, err := scanMessage(s.db.QueryRow(messageSelect+`WHERE m.id = ?`, id))
+	m, err := scanMessage(s.rdb.QueryRow(messageSelect+`WHERE m.id = ?`, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return Message{}, ErrNotFound
 	}
@@ -1157,7 +1210,7 @@ func (s *Store) EditMessage(id int64, text, mentionAll string, at time.Time, rem
 	}
 	if len(remove) > 0 {
 		in, args := inList(remove)
-		if _, err := tx.Exec(`DELETE FROM uploads WHERE message_id = ? AND id IN (`+in+`)`, append([]any{id}, args...)...); err != nil {
+		if _, err := tx.Exec(`DELETE FROM uploads WHERE message_id = ? AND id IN (`+in+`)`, append([]any{id}, args...)...); err != nil { // #nosec G202 -- in: inList's placeholders
 			return Message{}, err
 		}
 	}
@@ -1256,6 +1309,7 @@ func (s *Store) RecentAmong(ids []int64, since time.Time, limit int) ([]int64, e
 }
 
 func (s *Store) recent(where string, args []any, since time.Time, limit int) ([]int64, error) {
+	// #nosec G202 -- where: RecentByUser's or RecentAmong's, placeholders only
 	rows, err := s.db.Query(`SELECT m.id FROM messages m JOIN channels c ON c.id = m.channel_id
 		WHERE `+where+` AND m.created_at >= ? AND c.dm_low IS NULL ORDER BY m.id DESC LIMIT ?`,
 		append(args, since.UnixMilli(), limit)...)
@@ -1327,14 +1381,24 @@ func (s *Store) Search(text string, channels []int64, author string, limit int) 
 	}
 	// Two forms: with an OR, SQLite would scan the table, not the index.
 	where, args := `1`, []any{}
-	if q := ftsQuery(text); q != "" {
+	q := ftsQuery(text)
+	if q != "" {
 		where, args = `m.id IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?)`, append(args, q)
 	}
 	in, chans := inList(channels)
-	args = append(append(args, chans...), author, author, limit)
-	rows, err := s.db.Query(messageSelect+`WHERE `+where+`
-		AND m.channel_id IN (`+in+`)
-		AND (? = '' OR lower(m.author) = lower(?)) ORDER BY m.id DESC LIMIT ?`, args...)
+	where += ` AND m.channel_id IN (` + in + `)`
+	args = append(args, chans...)
+	if q == "" && author != "" {
+		// By author alone: the plain term, so that messages_by_author is
+		// used. Not with words: there the index would be probed once per
+		// message the words match, which is slower for a common word.
+		where += ` AND lower(m.author) = lower(?)`
+		args = append(args, author)
+	} else {
+		where += ` AND (? = '' OR lower(m.author) = lower(?))`
+		args = append(args, author, author)
+	}
+	rows, err := s.rdb.Query(messageSelect+`WHERE `+where+` ORDER BY m.id DESC LIMIT ?`, append(args, limit)...)
 	if err != nil {
 		return nil, err
 	}
@@ -1350,10 +1414,10 @@ func (s *Store) Search(text string, channels []int64, author string, limit int) 
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	if err := withUploads(s.db, out); err != nil {
+	if err := withUploads(s.rdb, out); err != nil {
 		return nil, err
 	}
-	return out, withPolls(s.db, out)
+	return out, withPolls(s.rdb, out)
 }
 
 // SetReadMark notes that a user read a channel up to a message; marks never
@@ -1407,6 +1471,18 @@ const maxMessagesAfter = 500
 // another (newest first, among the newest maxMessagesAfter), with their
 // files: for unread marks, mention counts and Mumble's catch-up.
 func (s *Store) MessagesAfter(channel, after int64, contains string) (int64, []Message, error) {
+	return s.messagesAfter(channel, after, contains, true)
+}
+
+// MessagesAfterWithoutFiles is MessagesAfter without the messages' files
+// (Uploads and the quotes' Upload stay empty): the unread summary only
+// counts, and loading the files of hundreds of messages per channel is
+// wasted work.
+func (s *Store) MessagesAfterWithoutFiles(channel, after int64, contains string) (int64, []Message, error) {
+	return s.messagesAfter(channel, after, contains, false)
+}
+
+func (s *Store) messagesAfter(channel, after int64, contains string, files bool) (int64, []Message, error) {
 	var latest int64
 	if err := s.db.QueryRow(`SELECT coalesce(max(id), 0) FROM messages WHERE channel_id = ?`, channel).Scan(&latest); err != nil {
 		return 0, nil, err
@@ -1434,6 +1510,9 @@ func (s *Store) MessagesAfter(channel, after int64, contains string) (int64, []M
 		return 0, nil, err
 	}
 	rows.Close()
+	if !files {
+		return latest, out, nil
+	}
 	return latest, out, withUploads(s.db, out) // Mumble's catch-up shows them
 }
 

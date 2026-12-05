@@ -37,8 +37,26 @@ func get(t *testing.T, h http.Handler, path string, upgrade bool) *httptest.Resp
 
 func TestWebSocketsGoToTheBridge(t *testing.T) {
 	h := New(bridge, webDir(t), nil)
-	for _, path := range []string{"/ws", "/"} {
-		if body := get(t, h, path, true).Body.String(); body != "bridge" {
+	if body := get(t, h, "/ws", true).Body.String(); body != "bridge" {
+		t.Errorf("/ws upgrade: got %q", body)
+	}
+}
+
+// A proxy that drops the Upgrade header: a clear 426, not the app's page
+// with 200 ("unexpected response code: 200" in the browser).
+func TestWsWithoutUpgradeIsRefused(t *testing.T) {
+	h := New(bridge, webDir(t), nil)
+	if w := get(t, h, "/ws", false); w.Code != http.StatusUpgradeRequired {
+		t.Errorf("/ws without upgrade: %d %q", w.Code, w.Body.String())
+	}
+}
+
+// A proxy that sends "Upgrade: websocket" on every request: pages still
+// load (the bridge would refuse them, a page load has no Origin).
+func TestUpgradeElsewhereGetsThePage(t *testing.T) {
+	h := New(bridge, webDir(t), nil)
+	for _, path := range []string{"/", "/some/route"} {
+		if body := get(t, h, path, true).Body.String(); !strings.Contains(body, "app") {
 			t.Errorf("%s upgrade: got %q", path, body)
 		}
 	}
@@ -91,6 +109,26 @@ func TestNoPathTraversal(t *testing.T) {
 	h := New(bridge, dir, nil)
 	if body := get(t, h, "/../secret.txt", false).Body.String(); strings.Contains(body, "secret") {
 		t.Fatal("path traversal")
+	}
+}
+
+// On Windows a backslash separates path elements, and path.Clean does not
+// know it: "..\" must not reach the file system. Elsewhere a backslash can
+// be part of a file's name, which shows here that such paths are refused.
+func TestNoBackslashInPaths(t *testing.T) {
+	dir := webDir(t)
+	os.WriteFile(filepath.Join(filepath.Dir(dir), "private.json"), []byte("secret"), 0o644)
+	os.WriteFile(filepath.Join(dir, "assets", `a\b.js`), []byte("secret"), 0o644)
+	os.WriteFile(filepath.Join(dir, `a\b.txt`), []byte("secret"), 0o644)
+	h := New(bridge, dir, nil)
+	for _, p := range []string{"/assets/..%5c..%5cprivate.json", "/assets/a%5cb.js", "/a%5cb.txt", "/..%5cprivate.json"} {
+		r := httptest.NewRequest("GET", p, nil)
+		r.Header.Set("Accept-Encoding", "gzip")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != http.StatusNotFound || strings.Contains(w.Body.String(), "secret") {
+			t.Errorf("%s: %d %q", p, w.Code, w.Body.String())
+		}
 	}
 }
 
