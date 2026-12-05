@@ -135,9 +135,29 @@ func TestImageNamesAreUniqueAndPreserveSpoilers(t *testing.T) {
 	if a == b || !strings.HasPrefix(a, "SPOILER_") || !strings.HasSuffix(a, ".png") || strings.Contains(a, "private") {
 		t.Fatalf("names %q and %q", a, b)
 	}
-	_, file := upload(t, srv, "good", "document.txt", "text/plain", []byte("hello"))
-	if file["name"] != "document.txt" {
-		t.Fatalf("non-image name changed: %v", file)
+}
+
+// With the setting on, every file gets a random name: the extension stays
+// when it is a plain one.
+func TestOtherFileNamesAreRandomToo(t *testing.T) {
+	srv, _, h := setupHandler(t, 1<<20)
+	h.RandomImageNames = func() bool { return true }
+	for _, tc := range []struct{ name, ext string }{
+		{"private notes.TXT", ".txt"},
+		{"holiday private.mp4", ".mp4"},
+		{"SPOILER_private.webm", ".webm"},
+		{"private", ""},
+		{"report.private plan", ""},
+	} {
+		_, v := upload(t, srv, "good", tc.name, "application/octet-stream", []byte("some file data"))
+		got, _ := v["name"].(string)
+		prefix := ""
+		if strings.HasPrefix(tc.name, "SPOILER_") {
+			prefix = "SPOILER_"
+		}
+		if len(got) != len(prefix)+12+len(tc.ext) || !strings.HasPrefix(got, prefix) || !strings.HasSuffix(got, tc.ext) || strings.Contains(got, "private") {
+			t.Errorf("%q: got %q", tc.name, got)
+		}
 	}
 }
 

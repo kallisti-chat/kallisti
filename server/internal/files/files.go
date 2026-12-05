@@ -17,6 +17,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -197,7 +198,7 @@ func (h *Handler) upload(w http.ResponseWriter, r *http.Request) {
 	// the first 512 bytes) have no size: downloads.
 	ctype := storedType(head, name)
 	media := measure(dst, ctype)
-	name = h.imageUploadName(ctype, name, r.Header.Get("Content-Type"))
+	name = h.uploadName(ctype, name, r.Header.Get("Content-Type"))
 	if isPicture(ctype) && media.Width == 0 {
 		ctype = "application/octet-stream"
 	}
@@ -213,14 +214,19 @@ func (h *Handler) upload(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// imageUploadName keeps the image-renaming policy in one place.
-func (h *Handler) imageUploadName(ctype, name, declaredType string) string {
+// uploadName keeps the renaming policy in one place: with the setting on,
+// every new upload gets a random name. Images get a suitable extension,
+// other files keep theirs when it is a plain one.
+func (h *Handler) uploadName(ctype, name, declaredType string) string {
 	if h.RandomImageNames == nil || !h.RandomImageNames() {
 		return name
 	}
 	ext := imageExtension(ctype, name, declaredType)
 	if ext == "" {
-		return name
+		ext = strings.ToLower(filepath.Ext(cleanName(name)))
+		if !plainExtension.MatchString(ext) {
+			ext = ""
+		}
 	}
 	prefix := ""
 	if strings.HasPrefix(cleanName(name), "SPOILER_") {
@@ -243,6 +249,9 @@ func imageExtension(ctype, name, declaredType string) string {
 	}
 	return ""
 }
+
+// A plain extension, as ".mp4" or ".tar": no spaces or words of the name.
+var plainExtension = regexp.MustCompile(`^\.[a-z0-9]{1,8}$`)
 
 var (
 	errTooLarge = errors.New("too large")
@@ -492,7 +501,7 @@ func (h *Handler) Save(author, name, ctype string, data []byte) (store.Upload, e
 		return store.Upload{}, err
 	}
 	media := store.Media(mediasize.Probe(bytes.NewReader(data), n, ctype))
-	name = h.imageUploadName(ctype, name, ctype)
+	name = h.uploadName(ctype, name, ctype)
 	u, err := h.Store.AddUpload(store.Upload{Key: key, Name: cleanName(name), Type: ctype, Size: n, Author: author, Media: media}, h.Now())
 	if err != nil {
 		os.Remove(dst)

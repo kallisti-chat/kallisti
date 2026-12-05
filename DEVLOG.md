@@ -3170,3 +3170,7 @@ The site handler sent every request with `Upgrade: websocket` to the bridge, on 
 ## 2026-12-05: Backups for their owner only, QR login limits, upload tokens (PR #71, cortexobscura)
 
 Three small hardening fixes in the server. For operators: a new database backup in `BACKUP_DIR` has mode 0600 from its first byte (before: 0644 whatever the umask, with only the folder's 0700 keeping others out), so something that read the backups as another user through a group no longer can: run it as root or as the server's user, as for the uploads. Older backups keep their mode. `/api/qr/scan` now counts as a login attempt of its address (ten a minute), and `/api/qr/wait` has a limit of its own (4 a second after 20), since the devices ask every 1.5 seconds. An upload token shown to another kind's upload (a file token to the emoji upload) is refused there and no longer used up.
+
+## 2026-12-05: Random upload names for all files
+
+kaia asked why the random names from #31 were only for images: videos leak the same information and collide the same way on download. Lain decided in #kallisti-dev that the setting covers all files when it is on. Images keep their image extension as before; other files keep their extension when it is a plain one (`.mp4`, up to 8 letters or digits), else they get none, so `report.private plan` does not keep a part of its name. The setting, its key and `UPLOAD_RANDOM_IMAGE_NAMES` keep their names, so saved choices and deployments stay as they are; only the admin text says "upload filenames" now.
