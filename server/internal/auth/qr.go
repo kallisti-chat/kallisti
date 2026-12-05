@@ -10,6 +10,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"kallisti.chat/server/internal/clientip"
 	"kallisti.chat/server/internal/store"
 )
 
@@ -29,6 +30,10 @@ const (
 	qrLifetime    = 2 * time.Minute
 	maxDeviceName = 64
 	maxQRPending  = 10_000
+	// Asking a code's state, per client IP: its two devices each ask every
+	// 1.5 seconds while it lasts, and several people share an address.
+	qrWaitPerSecond = 4
+	qrWaitBurst     = 20
 )
 
 type qrGrant struct {
@@ -153,6 +158,9 @@ func (a *Service) qrStart(w http.ResponseWriter, r *http.Request) {
 
 // qrScan: a device scanned a code (once).
 func (a *Service) qrScan(w http.ResponseWriter, r *http.Request) {
+	if a.limited(w, r) {
+		return
+	}
 	var req struct {
 		Token  string `json:"token"`
 		Device string `json:"device"`
@@ -230,8 +238,14 @@ func (a *Service) qrAnswer(w http.ResponseWriter, r *http.Request) {
 // qrWait: a code's state for one of its devices; the one that logs in
 // takes its session here, once, only without a session of its own, and
 // only while the approving session is valid (a logout everywhere or a new
-// password meanwhile ends it).
+// password meanwhile ends it). The devices ask again and again, so not on
+// the login limit (ten a minute, and the answer would wait behind it) but
+// on one of its own, before the session is looked up.
 func (a *Service) qrWait(w http.ResponseWriter, r *http.Request) {
+	if !a.qrWaits.allow(clientip.Of(r, a.TrustForwardedFor), qrWaitPerSecond, qrWaitBurst) {
+		sendError(w, http.StatusTooManyRequests, "asked too often, try again later")
+		return
+	}
 	var req struct {
 		Secret string `json:"secret"`
 	}
