@@ -102,10 +102,12 @@ that has it.
   root, with your compose file and the container stopped:
 
   ```sh
-  docker compose -f deploy/compose.yml run --rm --no-deps --cap-add CHOWN --cap-add DAC_OVERRIDE --entrypoint chown kallisti -R 0:0 /data
+  docker compose -f deploy/compose.yml run --rm --no-deps --user 0:0 --cap-add CHOWN --cap-add DAC_OVERRIDE --entrypoint chown kallisti -R 0:0 /data
   ```
 
-  (To give them to 1000: `1000:1000` in place of `0:0`.)
+  (To give them to 1000: `1000:1000` in place of the last `0:0`. The
+  command runs as root either way, so it works before or after the change
+  in `deploy/.env`.)
 
 ### 2026-10-15
 
