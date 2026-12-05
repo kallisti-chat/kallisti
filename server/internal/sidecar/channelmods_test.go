@@ -273,3 +273,36 @@ func TestChannelTimeOuts(t *testing.T) {
 	}
 	postIn(t, bob, h.channels[1].ID, "elsewhere", carol)
 }
+
+// A channel time-out says nothing to one who may not read the chat: a
+// message there is as one that is not there.
+func TestAChannelTimeoutDoesNotShowHiddenMessages(t *testing.T) {
+	h, v, staff, bob, _ := threadHub(t)
+	secret := h.channels[1].ID
+	hidden := postTo(t, h, staff, secret, "the plan")
+	v.mu.Lock()
+	v.chanTimeouts = map[[2]uint32]time.Time{{2, 101}: clock.Add(time.Hour)}
+	v.mu.Unlock()
+	// A member: the time-out, as before.
+	for _, req := range []string{`{"type":"react","message":%d,"emoji":"👍","on":true}`, `{"type":"edit-message","message":%d,"text":"mine"}`} {
+		if m := refused(t, bob, req, hidden); !strings.HasPrefix(m["message"].(string), "you are timed out in this channel") {
+			t.Fatalf("as a member: %v", m)
+		}
+	}
+	// No longer one: the same answer for the hidden message and no message.
+	v.mu.Lock()
+	v.members[2] = false
+	v.mu.Unlock()
+	for _, id := range []int64{hidden, 9999} {
+		for _, req := range []string{`{"type":"react","message":%d,"emoji":"👍","on":true}`, `{"type":"edit-message","message":%d,"text":"mine"}`} {
+			if m := refused(t, bob, req, id); m["message"] != "unknown message" {
+				t.Fatalf("message %d: %v", id, m)
+			}
+		}
+	}
+	// The channel itself: as any channel he may not use.
+	if m := refused(t, bob, `{"type":"send","channel":%d,"text":"hi"}`, secret); m["message"] != "you may not use this channel's chat" {
+		t.Fatalf("send: %v", m)
+	}
+	empty(t, staff)
+}
