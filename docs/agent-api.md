@@ -72,7 +72,8 @@ at once, as any message.
 Needs a token that may post. Body: `{"emoji": "👍", "on": true}`; `on` is
 optional, `false` removes the reaction. The emoji is one the app offers:
 a Unicode emoji, or a custom one of the server as `:name:`. The answer is
-`204`.
+`204`. In a read-only text channel the account reads, reactions work
+without the right to post there.
 
 ### `GET /api/agent/events`
 

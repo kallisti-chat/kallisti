@@ -83,6 +83,9 @@ type Voice interface {
 	// ReadOnlyChannels lists them (Speakers: who may post).
 	SetReadOnlyChannel(session, channel uint32, on bool, posters []uint32) error
 	ReadOnlyChannels() []ListenOnlyChannel
+	// ChannelReadOnly: the Mumble channel is a read-only text channel's
+	// mirror (its readers still react there).
+	ChannelReadOnly(channel uint32) bool
 	// SyncTextTree keeps a Mumble channel per category and per text
 	// channel (in its category's, in order) and returns them.
 	SyncTextTree(cats []MirrorCategory, want []Mirror) (catIDs, ids []uint32, err error)

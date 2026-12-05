@@ -31,6 +31,19 @@ func (s *Server) ReadOnlyChannels() []ReadOnlyChannel {
 	return s.restricted(TextMessage, s.textMirror)
 }
 
+// ChannelReadOnly: the channel is a read-only text channel's mirror, as
+// ReadOnlyChannels lists them (without the posters).
+func (s *Server) ChannelReadOnly(channel uint32) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ch := s.state.Channels[channel]
+	if ch == nil || !s.textMirror(channel) {
+		return false
+	}
+	_, on := allowedUsers(ch, TextMessage)
+	return on
+}
+
 // SetReadOnlyChannel makes a text channel's mirror read-only for all but
 // staff and the given registered users, or not (staff).
 func (s *Server) SetReadOnlyChannel(actor, channel uint32, on bool, posters []uint32) error {

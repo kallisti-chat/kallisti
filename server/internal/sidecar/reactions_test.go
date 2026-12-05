@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/time/rate"
 
@@ -112,4 +113,111 @@ func TestNoEventWithoutAChange(t *testing.T) {
 	react(alice, id, "🎉", false) // never there
 	empty(t, alice)
 	empty(t, bob)
+}
+
+// readOnlyHub: threadHub with general (mirror 100) read-only: staff
+// (session 1) posts there, bob and carol only read.
+func readOnlyHub(t *testing.T) (h *Hub, v *fakeVoice, staff, bob, carol *Conn) {
+	t.Helper()
+	h, v, staff, bob, carol = threadHub(t)
+	v.mu.Lock()
+	v.readOnly = []ListenOnlyChannel{{Channel: 100}}
+	v.noWrite = map[[2]uint32]bool{{2, 100}: true, {3, 100}: true}
+	v.mu.Unlock()
+	return h, v, staff, bob, carol
+}
+
+func TestReadersReactInAReadOnlyTextChannel(t *testing.T) {
+	h, _, staff, bob, carol := readOnlyHub(t)
+	general := h.channels[0].ID
+	id := postTo(t, h, staff, general, "the rules")
+	do(carol, `{"type":"react","message":%d,"emoji":"👍","on":true}`, id)
+	for _, c := range []*Conn{staff, bob, carol} {
+		m := next(t, c)
+		if m["type"] != "reactions" || m["message"] != float64(id) || len(m["reactions"].([]any)) != 1 {
+			t.Fatalf("got %v", m)
+		}
+	}
+	do(carol, `{"type":"react","message":%d,"emoji":"👍","on":false}`, id)
+	for _, c := range []*Conn{staff, bob, carol} {
+		if m := next(t, c); m["type"] != "reactions" || len(m["reactions"].([]any)) != 0 {
+			t.Fatalf("after removing: %v", m)
+		}
+	}
+	// Posting, editing and threads stay refused.
+	if m := refused(t, carol, `{"type":"send","channel":%d,"text":"hi"}`, general); m["message"] != "you may not use this channel's chat" {
+		t.Fatalf("carol posted: %v", m)
+	}
+	refused(t, carol, `{"type":"edit-message","message":%d,"text":"mine"}`, id)
+	refused(t, carol, `{"type":"create-thread","message":%d,"name":"Questions"}`, id)
+	// A thread there is its channel's.
+	thread := startThread(t, h, staff, id, "Questions")
+	reply := postTo(t, h, staff, thread, "ask here")
+	do(bob, `{"type":"react","message":%d,"emoji":"🎉","on":true}`, reply)
+	if m := next(t, staff); m["type"] != "reactions" || m["channel"] != float64(thread) || len(m["reactions"].([]any)) != 1 {
+		t.Fatalf("in the thread: %v", m)
+	}
+}
+
+func TestAReactionRefusedForWritingSaysWhy(t *testing.T) {
+	h, v, staff, _, carol := threadHub(t)
+	// Not on the read-only list: an entry of carol's own in the mirror, and
+	// a voice channel's chat.
+	v.mu.Lock()
+	v.noWrite = map[[2]uint32]bool{{3, 100}: true, {3, 5}: true}
+	v.noRead = map[[2]uint32]bool{{3, 6}: true}
+	v.mu.Unlock()
+	id := postTo(t, h, staff, h.channels[0].ID, "x")
+	if m := refused(t, carol, `{"type":"react","message":%d,"emoji":"👍","on":true}`, id); m["message"] != noReactWithoutWrite {
+		t.Fatalf("in a text channel: %v", m)
+	}
+	for voice, want := range map[uint32]string{5: noReactWithoutWrite, 6: "unknown message"} { // 6: may write, not read
+		chat, _ := h.store.VoiceChat(voice)
+		m, _ := h.store.AddMessage(store.NewMessage{ChannelID: chat, Author: "mod", Text: "x", At: clock})
+		if got := refused(t, carol, `{"type":"react","message":%d,"emoji":"👍","on":true}`, m.ID); got["message"] != want {
+			t.Fatalf("voice chat %d: %v", voice, got)
+		}
+	}
+	empty(t, staff)
+}
+
+// A message one may not read is as one that is not there, read-only
+// channel or not.
+func TestHiddenMessagesStayUnknownInAReadOnlyChannel(t *testing.T) {
+	h, v, staff, _, carol := threadHub(t)
+	v.mu.Lock()
+	v.readOnly = []ListenOnlyChannel{{Channel: 101}}
+	v.noWrite = map[[2]uint32]bool{{2, 101}: true, {3, 101}: true}
+	v.mu.Unlock()
+	hidden := postTo(t, h, staff, h.channels[1].ID, "the plan")
+	for _, id := range []int64{hidden, 9999} {
+		for _, on := range []bool{true, false} {
+			if m := refused(t, carol, `{"type":"react","message":%d,"emoji":"👍","on":%v}`, id, on); m["message"] != "unknown message" {
+				t.Fatalf("message %d: %v", id, m)
+			}
+		}
+	}
+	empty(t, staff)
+}
+
+func TestReadOnlyChannelsKeepTheOtherGatesOfReactions(t *testing.T) {
+	h, v, staff, bob, carol := readOnlyHub(t)
+	id := postTo(t, h, staff, h.channels[0].ID, "the rules")
+	v.mu.Lock()
+	v.timeouts = map[uint32]time.Time{3: clock.Add(time.Hour)}
+	v.chanTimeouts = map[[2]uint32]time.Time{{2, 100}: clock.Add(time.Hour)}
+	v.guests, v.guestsReadOnly = map[uint32]bool{4: true}, true
+	v.mu.Unlock()
+	guest := threadUser(t, h, 4, "guest", 40)
+	for c, want := range map[*Conn]string{carol: "you are timed out until", bob: "you are timed out in this channel", guest: "guests may only read here"} {
+		if m := refused(t, c, `{"type":"react","message":%d,"emoji":"👍","on":true}`, id); !strings.HasPrefix(m["message"].(string), want) {
+			t.Fatalf("want %q, got %v", want, m)
+		}
+	}
+	// Without an account: as anywhere.
+	classic := joinAs(t, h, mumble.Identity{Session: 5, Name: "classic"})
+	if m := refused(t, classic, `{"type":"react","message":%d,"emoji":"👍","on":true}`, id); !strings.HasPrefix(m["message"].(string), "join with an account") {
+		t.Fatalf("classic guest: %v", m)
+	}
+	empty(t, staff)
 }
