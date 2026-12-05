@@ -3166,3 +3166,7 @@ The server's `go.mod` now says `go 1.27.4` and the `Dockerfile` builds on `golan
 ## 2026-11-29: Only /ws is the bridge
 
 The site handler sent every request with `Upgrade: websocket` to the bridge, on any path. A user behind nginx hit both sides of that: without the Upgrade header, `/ws` got the app page with 200 (the browser said "unexpected response code: 200"); with nginx sending `Upgrade: websocket` on every request, page loads went to the bridge, which refused them for their empty Origin ("origin not allowed" as the page). Now only `/ws` is the bridge: there without an Upgrade header the answer is 426, and an Upgrade header elsewhere is ignored. All clients since v0.9.0 connect to `/ws` (web, Android, desktop; streams have their own `/api/stream`).
+
+## 2026-12-05: Backups for their owner only, QR login limits, upload tokens (PR #71, cortexobscura)
+
+Three small hardening fixes in the server. For operators: a new database backup in `BACKUP_DIR` has mode 0600 from its first byte (before: 0644 whatever the umask, with only the folder's 0700 keeping others out), so something that read the backups as another user through a group no longer can: run it as root or as the server's user, as for the uploads. Older backups keep their mode. `/api/qr/scan` now counts as a login attempt of its address (ten a minute), and `/api/qr/wait` has a limit of its own (4 a second after 20), since the devices ask every 1.5 seconds. An upload token shown to another kind's upload (a file token to the emoji upload) is refused there and no longer used up.
