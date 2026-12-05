@@ -49,6 +49,10 @@ type fakeVoice struct {
 	listenOnly []ListenOnlyChannel
 	// The last SetReadOnlyChannel.
 	readOnly []ListenOnlyChannel
+	// Chats a session may not write in or not read, by session and Mumble
+	// channel (set before use).
+	noWrite map[[2]uint32]bool
+	noRead  map[[2]uint32]bool
 	// Registered users' names, and those on a Mumble client (private
 	// texts reach them; sent: "from>to:text").
 	names    map[uint32]string
@@ -120,9 +124,11 @@ func (f *fakeVoice) MumbleClient(session uint32) (MumbleUser, bool) {
 }
 
 func (f *fakeVoice) MayRead(session, channel uint32) bool {
-	return !f.gone[session] && (session == 1 || channel != 9)
+	return !f.gone[session] && !f.noRead[[2]uint32{session, channel}] && (session == 1 || channel != 9)
 }
-func (f *fakeVoice) MayWrite(session, channel uint32) bool { return session == 1 || channel != 9 }
+func (f *fakeVoice) MayWrite(session, channel uint32) bool {
+	return !f.noWrite[[2]uint32{session, channel}] && (session == 1 || channel != 9)
+}
 func (f *fakeVoice) SendChannelText(from, channel uint32, text string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -473,6 +479,12 @@ func (f *fakeVoice) ReadOnlyChannels() []ListenOnlyChannel {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return slices.Clone(f.readOnly)
+}
+
+func (f *fakeVoice) ChannelReadOnly(channel uint32) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.ContainsFunc(f.readOnly, func(c ListenOnlyChannel) bool { return c.Channel == channel })
 }
 
 func TestReadOnlyChannels(t *testing.T) {

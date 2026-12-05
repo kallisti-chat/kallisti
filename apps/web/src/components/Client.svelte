@@ -1398,8 +1398,9 @@
   // Personal emoji: registered users but guests (the server checks again).
   const mayAddEmoji = $derived(text.available && me?.userId != null && !guestAccount);
   const readOnly = $derived(!mayWrite(server, text, guestAccount));
-  // A read-only text channel (see lib/readOnly): a note in the message box;
-  // no reactions or threads there either (the server needs TextMessage).
+  // A read-only text channel (see lib/readOnly): a note in the message box,
+  // and no threads there either (the server needs TextMessage). Reactions
+  // stay: its readers react.
   const channelReadOnly = $derived(!mayPost(server, text, viewMumble));
   const loginToWrite = $derived(
     readOnly ? { note: readOnlyNote(guestAccount), action: loginAction(guestAccount), onAction: guestAccount ? () => openSettingsAt("account") : onLogIn } : null,
@@ -1490,7 +1491,7 @@
       if (inviteOf(href) && onInvite?.(href)) return "opened";
       return onServerLink?.(href) ? "opened" : null;
     },
-    onReact: readOnly || channelReadOnly ? undefined : connection.react,
+    onReact: readOnly ? undefined : connection.react,
     onVote: readOnly ? undefined : connection.vote,
     onEndPoll: readOnly ? undefined : connection.endPoll,
     myId: me?.userId ?? null,

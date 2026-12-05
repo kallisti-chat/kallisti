@@ -219,7 +219,7 @@ export default {
   "admin.addSpeakerOption": "添加人员（已注册且在线）…",
   "admin.nobodyCanSpeak": "没有人可以发言。你可以添加在线的注册用户。",
   "admin.readOnly": "只读",
-  "admin.readOnlyNote": "只有管理员、版主和下列人员可以发帖。其他人只能阅读。",
+  "admin.readOnlyNote": "只有管理员、版主和下列人员可以发帖。其他人可以阅读和添加回应。",
   "admin.whoCanPost": "其他可以发帖的人",
   "admin.addPoster": "添加可以发帖的人",
   "admin.nobodyCanPost": "只有管理员和版主可以发帖。你可以添加在线的注册用户。",

@@ -234,7 +234,7 @@ export default {
   "admin.addSpeakerOption": "Ajouter quelqu'un (inscrit et en ligne)…",
   "admin.nobodyCanSpeak": "Personne ne peut parler. Tu peux ajouter des utilisateurs inscrits qui sont en ligne.",
   "admin.readOnly": "Lecture seule",
-  "admin.readOnlyNote": "Seuls les admins, les modérateurs et les personnes ci-dessous peuvent écrire. Tous les autres lisent.",
+  "admin.readOnlyNote": "Seuls les admins, les modérateurs et les personnes ci-dessous peuvent écrire. Tous les autres lisent et peuvent réagir.",
   "admin.whoCanPost": "Qui d'autre peut écrire",
   "admin.addPoster": "Ajouter quelqu'un qui peut écrire",
   "admin.nobodyCanPost": "Seuls les admins et les modérateurs peuvent écrire. Tu peux ajouter des utilisateurs inscrits qui sont en ligne.",

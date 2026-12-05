@@ -233,7 +233,7 @@ export default {
   "admin.addSpeakerOption": "Add someone (registered and online)…",
   "admin.nobodyCanSpeak": "Nobody can speak. You can add registered users who are online.",
   "admin.readOnly": "Read only",
-  "admin.readOnlyNote": "Only admins, moderators and the people below can post. Everyone else reads.",
+  "admin.readOnlyNote": "Only admins, moderators and the people below can post. Everyone else reads and can react.",
   "admin.whoCanPost": "Who else can post",
   "admin.addPoster": "Add someone who can post",
   "admin.nobodyCanPost": "Only admins and moderators can post. You can add registered users who are online.",
