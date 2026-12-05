@@ -1646,15 +1646,23 @@ func (h *Hub) RedeemUploadToken(token string) (string, bool) {
 }
 
 // redeem: a token works once, only before it expires, and only as its
-// kind.
+// kind. Shown to another kind's upload it is refused and kept: nothing
+// was done with it.
 func (h *Hub) redeem(token string, kind tokenKind) (uploadToken, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	t, ok := h.tokens[token]
-	delete(h.tokens, token)
-	if !ok || t.kind != kind || h.now().After(t.expires) {
+	if !ok {
 		return uploadToken{}, false
 	}
+	if h.now().After(t.expires) {
+		delete(h.tokens, token)
+		return uploadToken{}, false
+	}
+	if t.kind != kind {
+		return uploadToken{}, false
+	}
+	delete(h.tokens, token)
 	return t, true
 }
 

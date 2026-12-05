@@ -107,6 +107,7 @@ type Service struct {
 
 	logins, guests limiter
 	qr             qrGrants // see qr.go
+	qrWaits        limiter  // see qrWait
 	failures       failures
 	challenges     challenges
 }

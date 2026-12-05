@@ -24,7 +24,16 @@ func Run(db *sql.DB, dir string, keep int, now time.Time) (string, error) {
 		return "", err
 	}
 	path := filepath.Join(dir, "kallisti-"+now.UTC().Format("20060102-150405")+".db")
+	// The copy holds password and token hashes: only this user reads it,
+	// from its first byte and whatever the umask or an older folder's mode.
+	// VACUUM INTO writes into an empty file and keeps its mode.
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) // #nosec G304 -- the operator's backup folder and a name made of the time
+	if err != nil {
+		return "", fmt.Errorf("backup to %s: %w", path, err)
+	}
+	f.Close()
 	if _, err := db.Exec(`VACUUM INTO ?`, path); err != nil {
+		os.Remove(path) // no empty file as the newest copy
 		return "", fmt.Errorf("backup to %s: %w", path, err)
 	}
 	old, err := filepath.Glob(filepath.Join(dir, pattern))

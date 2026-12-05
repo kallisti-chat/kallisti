@@ -174,6 +174,7 @@ func TestQRLoginRefusals(t *testing.T) {
 	}
 
 	// Guests neither show nor confirm.
+	a.logins = limiter{} // the scans above count as login attempts
 	if resp, _ := post(t, srv, "/api/qr/start", map[string]string{"device": "x"}, guest); resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("guest shows: %d", resp.StatusCode)
 	}
@@ -198,6 +199,50 @@ func TestQRLoginRefusals(t *testing.T) {
 	}
 	if _, v := post(t, srv, "/api/qr/wait", map[string]string{"secret": "nope"}, nil); v["state"] != "expired" {
 		t.Fatalf("unknown: %v", v)
+	}
+}
+
+// A scan counts as a login attempt of its address, before its body is
+// read. Asking a code's state has a larger limit of its own (the devices
+// ask every 1.5 seconds), and neither uses up the other.
+func TestQRLimits(t *testing.T) {
+	_, srv := setup(t)
+	for i := range burst {
+		if resp, _ := post(t, srv, "/api/qr/scan", map[string]string{"token": "nope", "device": "phone"}, nil); resp.StatusCode != http.StatusNotFound {
+			t.Fatalf("scan %d: %d", i, resp.StatusCode)
+		}
+	}
+	if resp, _ := post(t, srv, "/api/qr/scan", map[string]string{"token": "nope", "device": "phone"}, nil); resp.StatusCode != http.StatusTooManyRequests {
+		t.Fatalf("scan over the limit: %d", resp.StatusCode)
+	}
+	if resp, _ := post(t, srv, "/api/qr/scan", "not an object", nil); resp.StatusCode != http.StatusTooManyRequests {
+		t.Fatalf("a bad scan over the limit: %d", resp.StatusCode)
+	}
+	if resp, _ := post(t, srv, "/api/qr/start", map[string]string{"device": "laptop"}, nil); resp.StatusCode != http.StatusTooManyRequests {
+		t.Fatalf("start after the scans: %d", resp.StatusCode)
+	}
+	// Two devices asking for a while fit; the logins used up do not count.
+	for i := range qrWaitBurst {
+		if resp, v := post(t, srv, "/api/qr/wait", map[string]string{"secret": "nope"}, nil); resp.StatusCode != http.StatusOK || v["state"] != "expired" {
+			t.Fatalf("wait %d: %d %v", i, resp.StatusCode, v)
+		}
+	}
+	limited := false
+	for range 2 * qrWaitBurst {
+		resp, _ := post(t, srv, "/api/qr/wait", map[string]string{"secret": "nope"}, nil)
+		limited = limited || resp.StatusCode == http.StatusTooManyRequests
+	}
+	if !limited {
+		t.Fatal("no limit on asking a code's state")
+	}
+
+	// Asking too often does not use up the logins.
+	_, srv = setup(t)
+	for range 3 * qrWaitBurst {
+		post(t, srv, "/api/qr/wait", map[string]string{"secret": "nope"}, nil)
+	}
+	if resp, _ := post(t, srv, "/api/qr/start", map[string]string{"device": "laptop"}, nil); resp.StatusCode != http.StatusOK {
+		t.Fatalf("start after many waits: %d", resp.StatusCode)
 	}
 }
 

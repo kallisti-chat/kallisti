@@ -280,6 +280,40 @@ func TestSeveralUploadTokens(t *testing.T) {
 	}
 }
 
+// A token shown to another kind's upload is refused there and still works
+// once for its own; an expired one is gone whoever sees it.
+func TestUploadTokenOfAnotherKindIsKept(t *testing.T) {
+	h := newHub(t, "general")
+	now := clock
+	h.now = func() time.Time { return now }
+	c := ready(t, h, "alice")
+	fileToken := func() string {
+		c.Handle([]byte(`{"type":"upload-token"}`))
+		return next(t, c)["token"].(string)
+	}
+	token := fileToken()
+	if _, _, ok := h.RedeemEmojiToken(token); ok {
+		t.Fatal("a file token added an emoji")
+	}
+	if author, ok := h.RedeemUploadToken(token); !ok || author != "alice" {
+		t.Fatalf("after the wrong upload: %q %v", author, ok)
+	}
+	if _, ok := h.RedeemUploadToken(token); ok {
+		t.Fatal("redeemed twice")
+	}
+	if _, _, ok := h.RedeemEmojiToken(token); ok {
+		t.Fatal("a used token added an emoji")
+	}
+	token = fileToken()
+	now = now.Add(tokenLifetime + time.Second)
+	if _, _, ok := h.RedeemEmojiToken(token); ok {
+		t.Fatal("an expired file token added an emoji")
+	}
+	if _, kept := h.tokens[token]; kept {
+		t.Fatal("an expired token was kept")
+	}
+}
+
 func TestUploadTokensExpire(t *testing.T) {
 	h := newHub(t, "general")
 	now := clock
