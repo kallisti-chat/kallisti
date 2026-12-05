@@ -16,6 +16,7 @@ services:
       - /tmp
     security_opt:
       - no-new-privileges:true
+    cap_drop: [ALL] # it needs none: not root, no port below 1024
     ports:
       - "64738:64738/tcp" # Mumble clients and the Kallisti desktop app
       - "64738:64738/udp"
