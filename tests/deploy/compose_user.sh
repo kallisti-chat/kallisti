@@ -1,5 +1,6 @@
 #!/bin/sh
-# Offline checks: the Compose files run Kallisti as PUID:PGID (default 1000:1000).
+# Offline checks: the Compose files run Kallisti as PUID:PGID (default
+# 1000:1000) and without capabilities.
 set -eu
 cd "$(dirname "$0")/../.."
 
@@ -10,6 +11,12 @@ user_of() { docker compose -f "$1" config --format json | python3 -c 'import jso
 for file in deploy/compose.yml deploy/compose.behind-proxy.yml deploy/compose.murmur.yml; do
   [ "$(user_of "$file")" = "1000:1000" ] || { echo "$file: default user is not 1000:1000" >&2; exit 1; }
   [ "$(PUID=1234 PGID=5678 user_of "$file")" = "1234:5678" ] || { echo "$file: PUID/PGID not used" >&2; exit 1; }
+  docker compose -f "$file" config --format json | python3 -c '
+import json,sys
+app = json.load(sys.stdin)["services"]["kallisti"]
+assert app["cap_drop"] == ["ALL"], "The app needs no capabilities"
+assert not app.get("cap_add"), "The app needs no capabilities"
+' || { echo "$file: the app keeps capabilities" >&2; exit 1; }
 done
 for file in deploy/compose.yml deploy/compose.murmur.yml; do
   docker compose -f "$file" config --format json | python3 -c '

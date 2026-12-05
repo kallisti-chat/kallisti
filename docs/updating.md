@@ -90,6 +90,25 @@ database.
 Newest first. Each migration runs once, at the first start of a version
 that has it.
 
+### 2026-12-05
+
+- **Compose, only with `PUID=0`**: the app container now runs without
+  capabilities, so root in it no longer gets around file permissions.
+  With the default ids (or any other than 0) nothing changes. With
+  `PUID=0`, `/data` must belong to root, or Kallisti stops at its start
+  ("permission denied", "unable to open database file"). A named volume
+  belongs to 1000: before the update, either remove `PUID` and `PGID`
+  from `deploy/.env` and give the files to 1000, or give the volume to
+  root, with your compose file and the container stopped:
+
+  ```sh
+  docker compose -f deploy/compose.yml run --rm --no-deps --user 0:0 --cap-add CHOWN --cap-add DAC_OVERRIDE --entrypoint chown kallisti -R 0:0 /data
+  ```
+
+  (To give them to 1000: `1000:1000` in place of the last `0:0`. The
+  command runs as root either way, so it works before or after the change
+  in `deploy/.env`.)
+
 ### 2026-10-15
 
 - **User ids** (built-in server): message ownership, read marks and
