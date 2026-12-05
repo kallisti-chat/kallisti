@@ -115,21 +115,28 @@ func TestNoEventWithoutAChange(t *testing.T) {
 	empty(t, bob)
 }
 
-// readOnlyHub: threadHub with general (mirror 100) read-only: staff
-// (session 1) posts there, bob and carol only read.
+// makeReadOnly makes general (mirror 100) read-only: staff (session 1)
+// posts there, bob and carol only read.
+func (f *fakeVoice) makeReadOnly() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.readOnly = []ListenOnlyChannel{{Channel: 100}}
+	f.noWrite = map[[2]uint32]bool{{2, 100}: true, {3, 100}: true}
+}
+
+// readOnlyHub: threadHub with general read-only.
 func readOnlyHub(t *testing.T) (h *Hub, v *fakeVoice, staff, bob, carol *Conn) {
 	t.Helper()
 	h, v, staff, bob, carol = threadHub(t)
-	v.mu.Lock()
-	v.readOnly = []ListenOnlyChannel{{Channel: 100}}
-	v.noWrite = map[[2]uint32]bool{{2, 100}: true, {3, 100}: true}
-	v.mu.Unlock()
+	v.makeReadOnly()
 	return h, v, staff, bob, carol
 }
 
 func TestReadersReactInAReadOnlyTextChannel(t *testing.T) {
-	h, _, staff, bob, carol := readOnlyHub(t)
+	h, v, staff, bob, carol := threadHub(t)
 	general := h.channels[0].ID
+	mine := postTo(t, h, carol, general, "from before")
+	v.makeReadOnly()
 	id := postTo(t, h, staff, general, "the rules")
 	do(carol, `{"type":"react","message":%d,"emoji":"👍","on":true}`, id)
 	for _, c := range []*Conn{staff, bob, carol} {
@@ -148,7 +155,18 @@ func TestReadersReactInAReadOnlyTextChannel(t *testing.T) {
 	if m := refused(t, carol, `{"type":"send","channel":%d,"text":"hi"}`, general); m["message"] != "you may not use this channel's chat" {
 		t.Fatalf("carol posted: %v", m)
 	}
-	refused(t, carol, `{"type":"edit-message","message":%d,"text":"mine"}`, id)
+	// Also her own message from before: a reaction, no edit.
+	if m := refused(t, carol, `{"type":"edit-message","message":%d,"text":"changed"}`, mine); m["message"] != "unknown message" {
+		t.Fatalf("carol edited: %v", m)
+	}
+	if m, err := h.store.MessageByID(mine); err != nil || m.Text != "from before" {
+		t.Fatalf("after the edit: %v %v", m, err)
+	}
+	do(carol, `{"type":"react","message":%d,"emoji":"👍","on":true}`, mine)
+	if m := next(t, carol); m["type"] != "reactions" || m["message"] != float64(mine) {
+		t.Fatalf("her own message: %v", m)
+	}
+	drain(h.all()...)
 	refused(t, carol, `{"type":"create-thread","message":%d,"name":"Questions"}`, id)
 	// A thread there is its channel's.
 	thread := startThread(t, h, staff, id, "Questions")
