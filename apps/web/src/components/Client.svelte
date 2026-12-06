@@ -331,10 +331,10 @@
   });
   // Why there is no capture: the browser lacks something.
   const noVoice = $derived(unsupportedVoiceMessage(missingVoiceApis()));
-  // The server does not echo our own voice: add ourselves while sending.
+  // The server does not echo our own voice: add ourselves while speaking.
   const speaking = $derived.by(() => {
     const others = connection.playback?.speaking ?? [];
-    return new Set(capture?.transmitting && me ? [...others, me.session] : others);
+    return new Set(capture?.speaking && me ? [...others, me.session] : others);
   });
 
   $effect(() => connection.playback?.setDeaf(me?.selfDeaf ?? false));

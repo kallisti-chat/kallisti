@@ -8,11 +8,17 @@ import type { Counters } from "../connectionQuality";
 import { voiceDecoder, type VoiceDecoder } from "./codec";
 import { voiceOutput } from "./output";
 import { heardAs, type Heard } from "../whisper";
+import { levelDb } from "./vad";
 
 const SAMPLE_RATE = 48_000;
 // Mumble counts frames in 10 ms steps.
 const FRAME_US = 10_000;
 const SPEAKING_TIMEOUT_MS = 250;
+// The ring shows while the decoded voice is this loud: an open microphone
+// sends its quiet too. APPROXIMATION: below the -45 dB voice activity
+// default, so a quiet speaker still rings; above the floor that noise
+// suppression leaves.
+const SPEAKING_DB = -55;
 
 type Speaker = {
   session: number;
@@ -30,6 +36,7 @@ type Speaker = {
   next: number | null;
   queued: { at: number; end: boolean }[];
   timer?: ReturnType<typeof setTimeout>;
+  loudTimer?: ReturnType<typeof setTimeout>;
 };
 
 export type Playback = ReturnType<typeof createPlayback>;
@@ -91,6 +98,7 @@ export const createPlayback = (ctx: AudioContext) => {
     const speaker = speakers.get(session);
     if (!speaker) return;
     clearTimeout(speaker.timer);
+    clearTimeout(speaker.loudTimer);
     speaker.decoder.close();
     speaker.gain.disconnect();
     speakers.delete(session);
@@ -115,7 +123,10 @@ export const createPlayback = (ctx: AudioContext) => {
       // Two channels: stereo packets keep their image, mono ones come out
       // the same on both sides.
       decoder: voiceDecoder({
-        output: (planes, timestamp) => play(speaker, planes, timestamp),
+        output: (planes, timestamp) => {
+          if (planes[0] && levelDb(planes[0]) >= SPEAKING_DB) loud(speaker);
+          play(speaker, planes, timestamp);
+        },
         // A broken stream: drop the decoder, the next packet makes a new one.
         error: (err) => (console.warn("decoder error", session, err), remove(session)),
       }),
@@ -124,10 +135,19 @@ export const createPlayback = (ctx: AudioContext) => {
     return speaker;
   };
 
+  // A loud chunk: the ring, until a while without one or the spurt ends.
+  const loud = (speaker: Speaker) => {
+    clearTimeout(speaker.loudTimer);
+    speaking.add(speaker.session);
+    speaker.loudTimer = setTimeout(() => speaking.delete(speaker.session), SPEAKING_TIMEOUT_MS);
+  };
+
+  // Packets: who whispers or shouts, and the end of a spurt. A locally
+  // muted speaker is not decoded: the packets alone ring.
   const markSpeaking = (session: number, speaker: Speaker, terminator: boolean, context: number) => {
     clearTimeout(speaker.timer);
     if (terminator) return silent(session);
-    speaking.add(session);
+    if (gains.get(session) === 0) speaking.add(session);
     const as = heardAs(context);
     if (!as) heard.delete(session);
     else if (heard.get(session) !== as) heard.set(session, as);

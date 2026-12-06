@@ -2,10 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import type { AudioPacket } from "@kallisti/protocol";
 import { createPlayback } from "../src/lib/voice/playback.svelte";
 
-// Decoders that only count what they get.
+// Decoders that only count what they get; their output is given by hand.
 const decoded = vi.hoisted(() => [] as Uint8Array[]);
+const outputs = vi.hoisted(() => [] as ((planes: Float32Array[], timestamp: number) => void)[]);
 vi.mock("../src/lib/voice/codec", () => ({
-  voiceDecoder: () => ({ decode: (opus: Uint8Array) => decoded.push(opus), close: () => {} }),
+  voiceDecoder: (init: { output: (planes: Float32Array[], timestamp: number) => void }) => (
+    outputs.push(init.output), { decode: (opus: Uint8Array) => decoded.push(opus), close: () => {} }
+  ),
 }));
 vi.mock("../src/lib/voice/limiter", () => ({ createLimiter: () => ({ input: {}, output: { connect: () => {} } }) }));
 vi.mock("../src/lib/voice/output", () => ({ voiceOutput: () => ({ input: {} }) }));
@@ -22,6 +25,8 @@ const setup = () => {
       gains.push(g);
       return g;
     },
+    createBuffer: () => ({ copyToChannel: () => {} }),
+    createBufferSource: () => ({ connect: () => {}, start: () => {} }),
   } as unknown as AudioContext;
   return { playback: createPlayback(ctx), gains };
 };
@@ -44,6 +49,17 @@ describe("playback", () => {
     expect(decoded).toHaveLength(1);
     expect(gains.at(-2)!.gain.value).toBe(0.5); // the output, then one per speaker
     expect(playback.speaking.has(6)).toBe(true); // muted still shows the ring
+  });
+
+  it("rings while the voice is loud, not for the quiet an open microphone sends", () => {
+    const { playback } = setup();
+    playback.setUserGain(5, 1);
+    playback.handle(packet(5));
+    expect(playback.speaking.has(5)).toBe(false);
+    outputs.at(-1)!([new Float32Array(960)], 10_000); // silence
+    expect(playback.speaking.has(5)).toBe(false);
+    outputs.at(-1)!([new Float32Array(960).map((_, i) => 0.1 * Math.sin(i / 5))], 20_000);
+    expect(playback.speaking.has(5)).toBe(true);
   });
 
   it("knows who whispers or shouts to me while they talk", () => {

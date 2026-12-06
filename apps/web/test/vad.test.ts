@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { levelDb, shouldTransmit, vadStep, type VadState, voiceLevel } from "../src/lib/voice/vad";
+import { levelDb, shouldTransmit, speakingNow, vadStep, type VadState, voiceLevel } from "../src/lib/voice/vad";
 
 describe("levelDb", () => {
   it("is 0 dBFS for a full-scale square wave", () => {
@@ -49,6 +49,13 @@ describe("shouldTransmit", () => {
   it("sends all the time with an open microphone, but not muted", () => {
     expect(shouldTransmit({ ...base, mode: "open", vadTalking: false })).toBe(true);
     expect(shouldTransmit({ ...base, mode: "open", muted: true })).toBe(false);
+  });
+
+  it("shows us speaking with an open microphone only while the voice is loud", () => {
+    expect(speakingNow({ mode: "open", transmitting: true, vadTalking: false })).toBe(false);
+    expect(speakingNow({ mode: "open", transmitting: true, vadTalking: true })).toBe(true);
+    expect(speakingNow({ mode: "ptt", transmitting: true, vadTalking: false })).toBe(true);
+    expect(speakingNow({ mode: "open", transmitting: false, vadTalking: true })).toBe(false); // muted
   });
 
   it("follows the key in push-to-talk mode", () => {

@@ -2,7 +2,7 @@ import type { OutgoingAudio } from "@kallisti/protocol";
 import { createEncoderRotation } from "./encoderRotation";
 import { shouldFallBack } from "./fallback";
 import { t } from "../i18n.svelte";
-import { levelDb, shouldTransmit, vadStep, voiceLevel, type TransmitMode, type VadState } from "./vad";
+import { levelDb, shouldTransmit, speakingNow, vadStep, voiceLevel, type TransmitMode, type VadState } from "./vad";
 import rnnoiseUrl from "@jitsi/rnnoise-wasm/dist/rnnoise.wasm?url";
 import { fallbackMode, noiseLabel, type NoiseMode } from "./noise";
 import { micConstraints } from "../settings";
@@ -58,6 +58,7 @@ export type MicHandover = { stream: MediaStream; key: string };
 export const createCapture = (ctx: AudioContext, send: (packet: OutgoingAudio) => void, mic: MicHandover | null = null) => {
   let level = $state(-100);
   let transmitting = $state(false);
+  let speaking = $state(false); // see speakingNow
   let micError = $state<string | null>(null);
   // The microphone really in use, and whether it replaced the chosen one.
   let deviceLabel = $state("");
@@ -152,6 +153,7 @@ export const createCapture = (ctx: AudioContext, send: (packet: OutgoingAudio) =
     // The first quiet frame after talking ends the transmission.
     if (next || transmitting) encode(samples, !next);
     transmitting = next;
+    speaking = speakingNow({ mode, transmitting: next, vadTalking: vad.talking });
   };
 
   // Made once. Shared promise, so two quick device switches cannot make two.
@@ -347,6 +349,9 @@ export const createCapture = (ctx: AudioContext, send: (packet: OutgoingAudio) =
     get transmitting() {
       return transmitting;
     },
+    get speaking() {
+      return speaking;
+    },
     get micError() {
       return micError;
     },
@@ -374,7 +379,7 @@ export const createCapture = (ctx: AudioContext, send: (packet: OutgoingAudio) =
       stopStream();
       dropHanded();
       level = -100;
-      transmitting = false;
+      transmitting = speaking = false;
       vad = { talking: false, silentMs: 0 };
     },
     setMuted: (value: boolean) => {
