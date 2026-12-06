@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { roomInvited, roomJoin, roomLink, roomScreen } from "../src/lib/room";
+import { redeemFailed, roomInvited, roomJoin, roomLink, roomScreen } from "../src/lib/room";
 
 const site = "https://hanna.kallisti.chat";
 
@@ -50,5 +50,14 @@ describe("the room choice", () => {
   it("goes when the invite fails or leads to no voice channel", () => {
     expect(roomInvited(invite, null)).toBeNull();
     expect(roomInvited(voice, null)).toBe(voice); // not an invite's choice
+  });
+});
+
+describe("redeemFailed", () => {
+  it("is a manage error or the rate limit on a redeem", () => {
+    expect(redeemFailed({ type: "error", about: "manage" })).toBe(true);
+    expect(redeemFailed({ type: "error", about: "rate", request: "redeem-invite" })).toBe(true);
+    expect(redeemFailed({ type: "error", about: "rate", request: "send" })).toBe(false);
+    expect(redeemFailed({ type: "invite-joined" })).toBe(false);
   });
 });

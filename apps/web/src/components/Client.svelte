@@ -165,7 +165,7 @@
   import { railBadge, tabTitle, type RailBadge } from "../lib/title";
   import { inviteTarget, messageLink, parseMessageLink, plainLink, voiceLink, type ChannelLink } from "../lib/messageLink";
   import { viewPath } from "../lib/address";
-  import { roomInvited, roomJoin, type RoomChoice, type RoomPending } from "../lib/room";
+  import { redeemFailed, roomInvited, roomJoin, type RoomChoice, type RoomPending } from "../lib/room";
   import { registrationLink } from "../lib/registration";
   import { recoveryLink } from "../lib/recovery";
   import { inviteLink, inviteOf, invitePlace, parseInviteLink } from "../lib/invites";
@@ -1010,7 +1010,8 @@
     if (!url || !text.available || lost) return;
     untrack(() => {
       const token = parseInviteLink(url, site);
-      if (token) connection.manage({ redeemInvite: token });
+      // Another invite: the room's choice was not for it.
+      if (token) (roomPending = roomInvited(roomPending, null)), connection.manage({ redeemInvite: token });
       else openMessage(parseMessageLink(url, site));
       onLinkUsed?.();
     });
@@ -1023,8 +1024,7 @@
   let newWebhook = $state<{ channel: number; id: number; token: string } | null>(null);
   $effect(() =>
     connection.onTextEvent((ev) => {
-      // A failed redeem says only this (see redeemInvite).
-      if (ev.type === "error" && "about" in ev && ev.about === "manage") roomPending = roomInvited(roomPending, null);
+      if (redeemFailed(ev)) roomPending = roomInvited(roomPending, null);
       if (ev.type !== "invite-joined") return;
       const place = invitePlace(ev);
       roomPending = roomInvited(roomPending, place.kind === "voice" ? place.id : null); // a room is a voice channel

@@ -40,6 +40,11 @@ export const roomJoin = (p: RoomPending | null, id: number) => ({ choice: p?.voi
 // place, or the redeem failed (then the choice goes).
 export const roomInvited = (p: RoomPending | null, voice: number | null) => (p?.voice !== null ? p : voice === null ? null : { ...p, voice });
 
+// A redeem failed: a manage error (all a failed redeem sends, see the
+// server's redeemInvite) or the rate limit refusing it.
+export const redeemFailed = (ev: { type: string; about?: string; request?: string }) =>
+  ev.type === "error" && (ev.about === "manage" || (ev.about === "rate" && ev.request === "redeem-invite"));
+
 // A guest account with this name (the server's browser check first, where
 // it has one); null: no guest account (the server has none, or this
 // browser cannot do the check): join as a classic guest, as the login
