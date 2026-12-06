@@ -36,11 +36,12 @@
   import { serverOrigin } from "./lib/serverList";
   import { localStore, safeGet, safeSet, tabStorage } from "./lib/storage";
   import { keepShown, shownAfterRefresh } from "./lib/place";
+  import { addressPath, nextWrite, readAddress } from "./lib/address";
   import { recoveryToken } from "./lib/recovery";
   import { connectWays, popupLogin, type ConnectPhase } from "./lib/popupLogin";
   import { proxyUrl } from "./lib/status";
   import { loggedOut } from "./lib/reconnect";
-  import { untrack, type ComponentProps, type Snippet } from "svelte";
+  import { tick, untrack, type ComponentProps, type Snippet } from "svelte";
   import { checkForUpdate } from "./lib/update";
   import { browserPushSupport, dropServerPushes, pushIsOn, syncServerPush, turnOffPush } from "./lib/push";
   import { createVoiceAcross } from "./lib/voiceAcross.svelte";
@@ -578,8 +579,14 @@
   ]);
   // A dialog open in the client that goes out of sight would keep the page
   // inert: it closes (a notification's click switches servers).
+  // serverMoved: chosen (a click, a link), so the address gets an entry;
+  // a server that goes away is not (see the address below).
+  let serverMoved = false;
   const selectServer = (id: string) => {
-    if ((id || null) !== hub.shown) for (const d of document.querySelectorAll<HTMLDialogElement>(".view dialog[open]")) d.close();
+    if ((id || null) !== hub.shown) {
+      for (const d of document.querySelectorAll<HTMLDialogElement>(".view dialog[open]")) d.close();
+      serverMoved = true;
+    }
     hub.show(id || null);
   };
 
@@ -610,18 +617,61 @@
   const { openInvite, openMessageLink } = links;
   let openUrl = new URLSearchParams(location.search).get("open");
   if (openUrl) history.replaceState(history.state, "", location.pathname);
+  // The address (web only, see lib/address): the shown server's view, with
+  // a history entry per move of the user. At load it wins over the saved
+  // place and shown server: its server is shown, its client takes the link.
+  const startAt = desktop ? null : readAddress(location.href, homeOrigin());
+  const hostOf = (id: string) => (id ? new URL(id).host : null);
+  const originOf = (host: string | null) => (host === null ? "" : hub.servers.find((a) => hostOf(a.origin) === host)?.origin);
+  let startUsed = false;
+  const startFor = (id: string) => {
+    if (startUsed || !startAt || startAt.host !== hostOf(id)) return null;
+    startUsed = true;
+    return new URL(startAt.path, id || homeOrigin()).href;
+  };
   // The added server this tab showed before a refresh, once the list is
   // there (see lib/place keepShown); a link to open goes first.
-  let shownChecked = false;
+  let shownChecked = $state(false);
   $effect(() => {
     if (!hub.loaded || owner === null || shownChecked) return;
     const now = owner;
     untrack(() => {
       shownChecked = true;
-      const again = shownAfterRefresh(tab, now, openUrl);
+      const again = startAt?.host ? originOf(startAt.host) : shownAfterRefresh(tab, now, openUrl ?? (startAt?.path !== "/" ? (startAt?.path ?? null) : null));
       if (again && hub.shown === null) selectServer(again);
     });
   });
+  // Written once the shown server is settled (no entry for the start).
+  const viewPaths = $state<Record<string, { path: string; push: boolean }>>({});
+  const settled = $derived(shownChecked || (ownerKnown && owner === null));
+  let wrote = false;
+  let popping = false;
+  $effect(() => {
+    const id = hub.shown ?? "";
+    const at = viewPaths[id];
+    if (desktop || !settled || !at) return;
+    untrack(() => {
+      const path = addressPath(hostOf(id), at.path);
+      const how = popping ? null : nextWrite(path, location.pathname + location.search, wrote, at.push || serverMoved);
+      wrote = true;
+      serverMoved = false;
+      if (how === "push") history.pushState(null, "", path);
+      else if (how === "replace") history.replaceState(history.state, "", path);
+    });
+  });
+  // Back and Forward: that server (if here) and its view; its client
+  // follows, nothing is written meanwhile. APPROXIMATION: a server no
+  // longer in the rail (or not connected) keeps the view as it is.
+  let followed = $state<{ id: string; url: string } | null>(null);
+  const onPopState = () => {
+    const a = readAddress(location.href, homeOrigin());
+    const id = a ? originOf(a.host) : undefined;
+    if (!a || id === undefined) return;
+    popping = true;
+    followed = { id, url: new URL(a.path, id || homeOrigin()).href };
+    selectServer(id);
+    void tick().then(() => ((popping = false), (followed = null)));
+  };
   // Once the added servers are there (restored after the home connects).
   $effect(() => {
     if (openUrl && (hub.loaded || owner === null) && (connection?.state.status === "synced" || hub.servers.some((s) => openUrl!.startsWith(`${s.origin}/`) && s.session?.connection)))
@@ -778,6 +828,7 @@
 
 <svelte:window
   ononline={wakeAll}
+  onpopstate={desktop ? undefined : onPopState}
   onpagehide={() => (owner !== null && keepShown(tab, owner, hub.shown), allSessions().forEach((s) => (s.place && s.keepPlace(s.place, true), s.keepStreams())))}
   onpointerdowncapture={wakeSound}
   onkeydowncapture={wakeSound}
@@ -828,7 +879,7 @@
         {/if}
         <!-- While lost, the old view stays readable but takes no input (it would be lost); the rail does. -->
         {#key s.connection}
-          <Client connection={s.connection} link={links.linkFor(id)} onLinkUsed={() => links.used(id)} onInvite={openInvite} onServerLink={openMessageLink} onBadge={(b) => setBadge(id, b)} active={shown} pttHere={pttOn(id)} remoteVoice={remoteVoiceFor(id)} onShow={() => selectServer(id)} lost={s.lost} {rail} resume={s.place} onPlace={(p) => s.keepPlace(p)} {audioState} {audioDemand} onRestartAudio={restartAudio} drafts={s.drafts} pendingFiles={s.pendingFiles} streams={s.streams} {...own} />
+          <Client connection={s.connection} link={links.linkFor(id)} onLinkUsed={() => links.used(id)} onInvite={openInvite} onServerLink={openMessageLink} onBadge={(b) => setBadge(id, b)} active={shown} pttHere={pttOn(id)} remoteVoice={remoteVoiceFor(id)} onShow={() => selectServer(id)} lost={s.lost} {rail} resume={s.place} onPlace={(p) => s.keepPlace(p)} address={startFor(id)} goTo={followed?.id === id ? followed : null} onAddress={(path, push) => (viewPaths[id] = { path, push })} {audioState} {audioDemand} onRestartAudio={restartAudio} drafts={s.drafts} pendingFiles={s.pendingFiles} streams={s.streams} {...own} />
         {/key}
       </div>
     {/if}
