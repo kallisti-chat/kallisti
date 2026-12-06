@@ -20,6 +20,10 @@ exclude=G115
 # seedchat, warmload: files named by their flags; math/rand for test data;
 # warmload talks to a local server's self-signed certificate.
 rules='/cmd/(seedchat|warmload)/:G304,G402,G404'
+# preview-init: the init container of a preview environment (only in the
+# preview image, deploy/preview/Dockerfile). its data and credential
+# folders are its two arguments, set by the controller's pod template.
+rules="$rules;/cmd/preview-init/:G304,G703"
 # linkproxy: math/rand for simulated jitter.
 rules="$rules;/cmd/linkproxy/:G404"
 # fakefedi and fedifake: a fake fediverse instance for tests that approves
