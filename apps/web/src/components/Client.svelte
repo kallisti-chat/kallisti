@@ -366,10 +366,16 @@
   const prefs = $derived(settings.value);
   // Joined from a room link (see enterRoom): the microphone sends all the
   // time in that call (a quiet voice is not cut off), until the user picks
-  // a mode in the settings.
+  // a mode in the settings or leaves that call.
   let openMicIn = $state<number | null>(null);
+  let openMicJoined = false;
   const micMode = $derived(voiceOn && channelId === openMicIn ? "open" : prefs.mode);
   $effect(() => capture?.setMode(micMode));
+  $effect(() => {
+    if (openMicIn === null) return;
+    if (voiceOn && channelId === openMicIn) openMicJoined = true;
+    else if (openMicJoined) [openMicIn, openMicJoined] = [null, false];
+  });
   // A rebound key never sends the keyup of the old one.
   $effect(() => {
     void prefs.pttKey;
@@ -419,7 +425,7 @@
   // Desktop app: the push-to-talk key works in the background too.
   // Own deriveds: `prefs` is a new object on every settings change, and
   // only the mode or the key may re-register the shortcut.
-  const pttOn = $derived(prefs.mode === "ptt");
+  const pttOn = $derived(micMode === "ptt");
   const pttKey = $derived(prefs.pttKey);
   $effect(() => {
     if (!isDesktop() || !pttOn || !capture || !pttHere) return;
@@ -444,7 +450,7 @@
       panel = "chat";
       return;
     }
-    if (prefs.mode !== "ptt" || !pttHere) return;
+    if (micMode !== "ptt" || !pttHere) return;
     const ev = { code: e.code, repeat: e.repeat, editable: isEditable(e.target) };
     if (pttBlocksDefault(ev, prefs.pttKey)) e.preventDefault();
     const action = pttAction(e.type as "keydown" | "keyup", ev, prefs.pttKey);
@@ -513,7 +519,7 @@
     onMenu: phone ? () => (panel = "channels") : undefined,
     // Phones have no PTT key: a hold button instead.
     onHoldTalk:
-      phone && prefs.mode === "ptt" && voiceOn
+      phone && micMode === "ptt" && voiceOn
         ? (down: boolean) => capture?.setPttDown(down)
         : phone && prefs.mode === "ptt" && remoteVoice
           ? remoteVoice.ptt
