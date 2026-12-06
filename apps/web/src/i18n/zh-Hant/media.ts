@@ -150,6 +150,7 @@ export default {
   "media.cannotEncode": "此瀏覽器無法為直播編碼影片。",
   "media.call": "通話",
   "media.showCamera": "顯示攝影機",
+  "media.turnPicture": "旋轉畫面",
   "media.micOff": "麥克風已關",
   "media.micOn": "開啟麥克風",
   "media.micOffAction": "關閉麥克風",

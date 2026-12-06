@@ -151,6 +151,7 @@ export default {
   "media.cannotEncode": "Ce navigateur ne peut pas encoder de vidéo pour le stream.",
   "media.call": "Appel",
   "media.showCamera": "Afficher la caméra",
+  "media.turnPicture": "Faire pivoter l'image",
   "media.micOff": "Micro coupé",
   "media.micOn": "Activer le micro",
   "media.micOffAction": "Couper le micro",

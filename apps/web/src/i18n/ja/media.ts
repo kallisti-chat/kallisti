@@ -150,6 +150,7 @@ export default {
   "media.cannotEncode": "このブラウザーは配信用の動画をエンコードできません。",
   "media.call": "通話",
   "media.showCamera": "カメラを表示",
+  "media.turnPicture": "映像を回転",
   "media.micOff": "マイクオフ",
   "media.micOn": "マイクをオンにする",
   "media.micOffAction": "マイクをオフにする",
