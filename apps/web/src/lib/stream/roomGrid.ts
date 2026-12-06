@@ -5,15 +5,18 @@ import { isCamera, ownerOf, streamId } from "./protocol";
 
 type Live = { session: number; channel: number };
 
+// At most this many cameras play by themselves (one decoder and one
+// relayed stream each); the rest keep "show camera" on their tile.
+export const AUTO_WATCH_MAX = 6;
+
 // The cameras to start watching: the others' in our channel, not watched
-// yet, and not closed by us (until we leave the channel).
-export const autoWatch = (s: { streams: readonly Live[]; channel: number; inVoice: boolean; me: number | undefined; watching: readonly number[]; declined: ReadonlySet<number> }) =>
-  s.inVoice
-    ? s.streams
-        .filter((l) => l.channel === s.channel && isCamera(l.session) && ownerOf(l.session) !== s.me)
-        .map((l) => l.session)
-        .filter((id) => !s.watching.includes(id) && !s.declined.has(id))
-    : [];
+// yet, and not closed by us (until we leave the channel), up to the limit.
+export const autoWatch = (s: { streams: readonly Live[]; channel: number; inVoice: boolean; me: number | undefined; watching: readonly number[]; declined: ReadonlySet<number> }) => {
+  if (!s.inVoice) return [];
+  const cameras = s.streams.filter((l) => l.channel === s.channel && isCamera(l.session) && ownerOf(l.session) !== s.me).map((l) => l.session);
+  const room = AUTO_WATCH_MAX - cameras.filter((id) => s.watching.includes(id)).length;
+  return cameras.filter((id) => !s.watching.includes(id) && !s.declined.has(id)).slice(0, Math.max(0, room));
+};
 
 export type RoomTile = { session: number; name: string; camera: number | null; muted: boolean };
 

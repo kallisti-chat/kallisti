@@ -1722,9 +1722,10 @@
       step.watch.forEach((id) => void streamClient.watch(id));
     });
   });
-  // The call (see lib/stream/roomGrid): the cameras in our voice channel
-  // play by themselves, each once while it is live (one we closed, or one
-  // that failed, stays closed); a new channel starts afresh.
+  // The call (see lib/stream/roomGrid): while the call view shows, the
+  // cameras in our voice channel play by themselves (up to a limit), each
+  // once while it is live (one we closed, or one that failed, stays
+  // closed); a new channel starts afresh.
   // Kallisti servers only (their voice channels, not the lobby): Leave goes
   // back to the lobby.
   const inCall = $derived(lobby && voiceOn && channelId !== 0);
@@ -1733,7 +1734,7 @@
   let wasGone = false;
   $effect(() => {
     if (!streamClient) return;
-    const [streams, channel, inVoice, watching, gone] = [text.streams, channelId, inCall, streamClient.watching, streamClient.gone];
+    const [streams, channel, inVoice, shown, watching, gone] = [text.streams, channelId, inCall, callShown, streamClient.watching, streamClient.gone];
     untrack(() => {
       // A lost stream connection drops them all: one more try each.
       if (triedIn !== (inVoice ? channel : null) || (gone && !wasGone)) tried.clear();
@@ -1742,7 +1743,7 @@
       // Watched by other ways too (a click, see rewatch): its end counts.
       for (const id of watching) tried.add(id);
       for (const id of tried) if (!streams.some((s) => s.session === id)) tried.delete(id);
-      for (const id of autoWatch({ streams, channel, inVoice, me: me?.session, watching, declined: tried })) {
+      for (const id of autoWatch({ streams, channel, inVoice: shown, me: me?.session, watching, declined: tried })) {
         tried.add(id);
         void streamClient.watch(id);
       }

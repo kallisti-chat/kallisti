@@ -20,6 +20,12 @@ describe("autoWatch", () => {
     expect(autoWatch({ ...base, streams: own, watching: [streamId(2, true)], declined: new Set([streamId(3, true)]) })).toEqual([]);
   });
 
+  it("watches at most six cameras", () => {
+    const many = [2, 3, 4, 5, 6, 7, 8].map((u) => ({ session: streamId(u, true), channel: 5 }));
+    expect(autoWatch({ ...base, streams: many })).toHaveLength(6);
+    expect(autoWatch({ ...base, streams: many, watching: [streamId(2, true), 4] })).toEqual([3, 4, 5, 6, 7].map((u) => streamId(u, true)));
+  });
+
   it("watches nothing outside voice", () => {
     expect(autoWatch({ ...base, inVoice: false })).toEqual([]);
   });
