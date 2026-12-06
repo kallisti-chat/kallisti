@@ -179,7 +179,7 @@ describe("Client shared context demand", () => {
       watching: [7], volumeOf: () => volume, sharing: { screen: false, camera: false },
       preview: { screen: null, camera: null }, gone: false,
       setCameraDevice: noop, setQuality: noop, setDeaf: noop,
-      unwatch: noop, watch: noop, attach: noop, statsOf: () => null,
+      unwatch: noop, watch: noop, attach: noop, detach: noop, statsOf: () => null,
     } as unknown as NonNullable<Connection["streams"]>;
     demand.setContext(audio);
     show(server(0, streams), demand); // no voice; selfDeaf is true

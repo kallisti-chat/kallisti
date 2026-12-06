@@ -187,4 +187,11 @@ export default {
     many: "expire dans {count} jours",
     other: "expire dans {count} jours",
   },
+  "login.roomTitle": "Rejoindre l'appel",
+  "login.roomCamera": "Caméra",
+  "login.roomMic": "Micro",
+  "login.roomNoCamera": "Aucune caméra trouvée, ou pas d'accès. Vous pouvez rejoindre sans elle.",
+  "login.roomGuestsOff": "Ce serveur n'accepte pas d'invités. Connectez-vous pour rejoindre l'appel.",
+  "login.roomLogIn": "Se connecter plutôt",
+  "login.roomOpenApp": "Ouvrir sans rejoindre",
 } satisfies Translation<typeof en>;

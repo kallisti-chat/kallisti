@@ -148,4 +148,11 @@ export default {
   "media.stickerEmojiInvalid": "El emoji relacionado no es un emoji",
   "media.streamConnectFailed": "No se puede conectar para transmitir.",
   "media.cannotEncode": "Este navegador no puede codificar vídeo para transmitir.",
+  "media.call": "Llamada",
+  "media.showCamera": "Mostrar cámara",
+  "media.micOff": "Micrófono apagado",
+  "media.micOn": "Activar micrófono",
+  "media.micOffAction": "Desactivar micrófono",
+  "media.leaveCall": "Salir de la llamada",
+  "media.callAlone": "Aún no hay nadie más. Envía el enlace de la llamada para invitar a otras personas.",
 } satisfies Translation<typeof en>;

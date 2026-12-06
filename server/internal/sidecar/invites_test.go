@@ -2,6 +2,8 @@ package sidecar
 
 import (
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"strconv"
 	"strings"
 	"testing"
@@ -261,5 +263,25 @@ func TestCreateAPrivateCategory(t *testing.T) {
 	defer v.mu.Unlock()
 	if len(cats) != 1 || cats[0].Mumble == 0 || !v.hidden[cats[0].Mumble] {
 		t.Fatalf("categories %+v, hidden %v", cats, v.hidden)
+	}
+}
+
+// An invite link tells a page before the login whether it is a call (a
+// valid link to a voice channel), and nothing else: a text channel's link
+// and a bad one get the same answer.
+func TestInviteSaysIfItIsACall(t *testing.T) {
+	h, v, _, staff, _ := inviteHub(t)
+	v.mu.Lock()
+	v.hidden[102] = true // a private voice channel without a text channel
+	v.mu.Unlock()
+	text, _ := createInvite(t, staff, 0, 1)
+	staff.Handle([]byte(`{"type":"create-invite","voice":102,"seconds":0,"uses":1}`))
+	call, _ := next(t, staff)["token"].(string)
+	for token, want := range map[string]string{call: `{"call":true}`, text: `{"call":false}`, "nope": `{"call":false}`} {
+		w := httptest.NewRecorder()
+		h.ServeInvite(w, httptest.NewRequest("GET", "/api/invite/"+token, nil))
+		if got := strings.TrimSpace(w.Body.String()); w.Code != http.StatusOK || got != want {
+			t.Errorf("%s: %d %s, want %s", token, w.Code, got, want)
+		}
 	}
 }

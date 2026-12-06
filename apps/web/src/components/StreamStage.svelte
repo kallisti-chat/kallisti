@@ -19,6 +19,7 @@
     sessions,
     nameOf,
     attach,
+    detach,
     onClose,
     volumeOf,
     onVolume,
@@ -27,7 +28,8 @@
   }: {
     sessions: number[];
     nameOf: (session: number) => string;
-    attach: (session: number, canvas: HTMLCanvasElement | null) => void;
+    attach: (session: number, canvas: HTMLCanvasElement) => void;
+    detach: (session: number, canvas: HTMLCanvasElement) => void;
     onClose: (session: number) => void;
     // A stream's sound volume, 0 to 1 (undefined: no sound).
     volumeOf: (session: number) => number | undefined;
@@ -160,7 +162,7 @@
     return {
       destroy: () => {
         canvases.delete(session);
-        attach(session, null);
+        detach(session, canvas);
         if (pips.current() === session) void document.exitPictureInPicture().catch(() => {});
       },
     };

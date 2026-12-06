@@ -59,6 +59,8 @@
   import { oidcResult, withoutOidcResult } from "./lib/oidc";
   import { fediResult, reauthInstance, withoutFediResult } from "./lib/fedi";
   import Toast from "./components/Toast.svelte";
+  import RoomJoin from "./components/RoomJoin.svelte";
+  import { guestAccount, roomLink, roomScreen, type RoomChoice, type RoomLink, type RoomPending } from "./lib/room";
 
   // The colour theme (see app.css), also before the login.
   const systemDark = matchMedia("(prefers-color-scheme: dark)");
@@ -127,8 +129,9 @@
     if (!acc || connection || account !== null || connectHome) return void (checking = false);
     account = acc;
     // Another server asks who you are: only the question, no chat (a Mumble
-    // connection would take over this user's voice elsewhere).
-    if (authorizeQuery || recovering) return void (checking = false);
+    // connection would take over this user's voice elsewhere). A room link:
+    // its join screen first.
+    if (authorizeQuery || recovering || roomOpen) return void (checking = false);
     // Still "checking" until the connection exists (start is async).
     void start({ username: acc.name, account: true, ...(desktop && { server: desktopServer }) }).finally(() => (checking = false));
   };
@@ -219,7 +222,8 @@
           if (acc) fediNotice = fediBack.text;
           else if (fediBack.kind === "error") loginNote = fediBack.text;
         }
-        autoLogin(acc);
+        // A room link's screen is known first (an invite asks the server).
+        void roomKnown.then(() => autoLogin(acc));
       });
   // endAdded: the home login ends, and the added servers with it (see
   // lib/serverHub); not for a refused certificate (no login ended).
@@ -621,6 +625,45 @@
   // a history entry per move of the user. At load it wins over the saved
   // place and shown server: its server is shown, its client takes the link.
   const startAt = desktop ? null : readAddress(location.href, homeOrigin());
+  // A room link of the home server (see lib/room): its join screen until
+  // Join (or "Log in instead"); then the client joins with the choice. An
+  // invite link only if the server says it leads to a voice channel (else
+  // it may be a text channel's: the normal invite, no camera).
+  const roomAt = startAt && startAt.host === null ? roomLink(startAt.path, homeOrigin()) : null;
+  let room = $state<RoomLink | null>(null);
+  let roomOpen = $state(false);
+  const roomKnown = (roomAt && "invite" in roomAt ? untrack(() => api).inviteIsCall(roomAt.invite) : Promise.resolve(true)).then((call) => {
+    if (roomAt && call) (room = roomAt), (roomOpen = true);
+  });
+  // The choice goes to the Client of that connection only (a reconnect
+  // asks again).
+  let roomGiven = $state.raw<{ connection: Connection | null; room: RoomPending } | null>(null);
+  let guestsOff = $state(false);
+  let roomServer = $state<string | null>(null);
+  if (roomAt)
+    void untrack(() => api)
+      .serverInfo()
+      .then((info) => ((guestsOff = info.inviteOnly === true), (roomServer = info.name)))
+      .catch(() => {});
+  const joinRoom = async (choice: RoomChoice, name: string | null) => {
+    let credentials: Credentials;
+    if (name === null && account) credentials = { username: account.name, account: true };
+    else {
+      const guest = await guestAccount(api, name ?? "");
+      authGeneration++;
+      if (guest) (account = guest), (ownerKnown = true);
+      credentials = { username: guest?.name ?? name ?? "", account: !!guest };
+    }
+    await start(credentials);
+    // In time: its Client mounts only once synced, after this.
+    roomGiven = { connection: session.connection, room: { ...choice, voice: room && "voice" in room ? room.voice : null } };
+    roomOpen = false; // after: no login form while it connects
+  };
+  // Not joined from the screen: the normal login, or the app as it opens.
+  const leaveRoomScreen = async () => {
+    if (account) await start({ username: account.name, account: true });
+    roomOpen = false;
+  };
   const hostOf = (id: string) => (id ? new URL(id).host : null);
   const originOf = (host: string | null) => (host === null ? "" : hub.servers.find((a) => hostOf(a.origin) === host)?.origin);
   let startUsed = false;
@@ -879,7 +922,7 @@
         {/if}
         <!-- While lost, the old view stays readable but takes no input (it would be lost); the rail does. -->
         {#key s.connection}
-          <Client connection={s.connection} link={links.linkFor(id)} onLinkUsed={() => links.used(id)} onInvite={openInvite} onServerLink={openMessageLink} onBadge={(b) => setBadge(id, b)} active={shown} pttHere={pttOn(id)} remoteVoice={remoteVoiceFor(id)} onShow={() => selectServer(id)} lost={s.lost} {rail} resume={s.place} onPlace={(p) => s.keepPlace(p)} address={startFor(id)} goTo={followed?.id === id ? followed : null} onAddress={(path, push) => (viewPaths[id] = { path, push })} {audioState} {audioDemand} onRestartAudio={restartAudio} drafts={s.drafts} pendingFiles={s.pendingFiles} streams={s.streams} {...own} />
+          <Client connection={s.connection} link={links.linkFor(id)} onLinkUsed={() => links.used(id)} onInvite={openInvite} onServerLink={openMessageLink} onBadge={(b) => setBadge(id, b)} active={shown} pttHere={pttOn(id)} remoteVoice={remoteVoiceFor(id)} onShow={() => selectServer(id)} lost={s.lost} {rail} resume={s.place} onPlace={(p) => s.keepPlace(p)} address={startFor(id)} room={id === "" && roomGiven?.connection === s.connection ? roomGiven.room : null} goTo={followed?.id === id ? followed : null} onAddress={(path, push) => (viewPaths[id] = { path, push })} {audioState} {audioDemand} onRestartAudio={restartAudio} drafts={s.drafts} pendingFiles={s.pendingFiles} streams={s.streams} {...own} />
         {/key}
       </div>
     {/if}
@@ -908,6 +951,9 @@
       {/snippet}
       {@render withRail(added)}
     {/if}
+  {:else if roomOpen && !connection}
+    {@const screen = roomScreen(room, account, guestsOff)!}
+    <RoomJoin {...screen} account={account?.name ?? null} serverName={roomServer} onJoin={joinRoom} onOther={leaveRoomScreen} />
   {:else if !connection || session.error}
     {#snippet login()}
       <Login

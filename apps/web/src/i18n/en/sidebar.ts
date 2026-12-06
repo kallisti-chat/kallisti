@@ -146,4 +146,5 @@ export default {
   "sidebar.joinHint": "join",
   "sidebar.nothingFound": "Nothing found.",
   "sidebar.switcherKeys": "↑↓ to choose, Enter to go, Esc to close. {mod}+/ for all shortcuts.",
+  "sidebar.copyRoomLink": "Copy call link",
 } as const satisfies Messages;

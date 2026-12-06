@@ -159,4 +159,11 @@ export default {
   "login.inviteEndsMinutes": { one: "caduca en {count} minuto", many: "caduca en {count} minutos", other: "caduca en {count} minutos" },
   "login.inviteEndsHours": { one: "caduca en {count} hora", many: "caduca en {count} horas", other: "caduca en {count} horas" },
   "login.inviteEndsDays": { one: "caduca en {count} día", many: "caduca en {count} días", other: "caduca en {count} días" },
+  "login.roomTitle": "Unirse a la llamada",
+  "login.roomCamera": "Cámara",
+  "login.roomMic": "Micrófono",
+  "login.roomNoCamera": "No se encontró ninguna cámara o no hay acceso. Puedes unirte sin ella.",
+  "login.roomGuestsOff": "Este servidor no admite invitados. Inicia sesión para unirte a la llamada.",
+  "login.roomLogIn": "Iniciar sesión en su lugar",
+  "login.roomOpenApp": "Abrir sin unirse",
 } satisfies Translation<typeof en>;

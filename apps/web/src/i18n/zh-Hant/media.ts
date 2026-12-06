@@ -148,4 +148,11 @@ export default {
   "media.stickerEmojiInvalid": "相關表情符號不是表情符號",
   "media.streamConnectFailed": "無法連線以進行直播。",
   "media.cannotEncode": "此瀏覽器無法為直播編碼影片。",
+  "media.call": "通話",
+  "media.showCamera": "顯示攝影機",
+  "media.micOff": "麥克風已關",
+  "media.micOn": "開啟麥克風",
+  "media.micOffAction": "關閉麥克風",
+  "media.leaveCall": "離開通話",
+  "media.callAlone": "還沒有其他人。傳送通話連結來邀請別人。",
 } satisfies Translation<typeof en>;

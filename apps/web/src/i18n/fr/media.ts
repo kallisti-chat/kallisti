@@ -149,4 +149,11 @@ export default {
   "media.stickerEmojiInvalid": "L'émoji associé n'est pas un émoji",
   "media.streamConnectFailed": "Impossible de se connecter pour le stream.",
   "media.cannotEncode": "Ce navigateur ne peut pas encoder de vidéo pour le stream.",
+  "media.call": "Appel",
+  "media.showCamera": "Afficher la caméra",
+  "media.micOff": "Micro coupé",
+  "media.micOn": "Activer le micro",
+  "media.micOffAction": "Couper le micro",
+  "media.leaveCall": "Quitter l'appel",
+  "media.callAlone": "Personne d'autre n'est encore là. Envoyez le lien d'appel pour inviter du monde.",
 } satisfies Translation<typeof en>;

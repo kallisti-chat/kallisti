@@ -157,4 +157,11 @@ export default {
   "login.inviteEndsMinutes": { other: "{count} 分後に期限切れ" },
   "login.inviteEndsHours": { other: "{count} 時間後に期限切れ" },
   "login.inviteEndsDays": { other: "{count} 日後に期限切れ" },
+  "login.roomTitle": "通話に参加",
+  "login.roomCamera": "カメラ",
+  "login.roomMic": "マイク",
+  "login.roomNoCamera": "カメラが見つからないか、アクセスできません。カメラなしで参加できます。",
+  "login.roomGuestsOff": "このサーバーはゲストを受け付けていません。通話に参加するにはログインしてください。",
+  "login.roomLogIn": "代わりにログイン",
+  "login.roomOpenApp": "参加せずに開く",
 } satisfies Translation<typeof en>;
