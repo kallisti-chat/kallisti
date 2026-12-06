@@ -13,6 +13,13 @@ const fakeFetch = (status: number, body: unknown, calls: Call[]) =>
   }) as unknown as typeof fetch;
 
 describe("accounts API", () => {
+  it("asks whether an invite link is a call (an older server: no)", async () => {
+    const calls: Call[] = [];
+    expect(await createAccountsApi("http://srv", fakeFetch(200, { call: true }, calls)).inviteIsCall("abc")).toBe(true);
+    expect(calls[0]?.url).toBe("http://srv/api/invite/abc");
+    expect(await createAccountsApi("http://srv", fakeFetch(404, "not found", [])).inviteIsCall("abc")).toBe(false);
+  });
+
   it("reads and changes the account's server list", async () => {
     const calls: Call[] = [];
     const list = { servers: [{ origin: "https://b.example", name: "lain" }, { origin: "not an origin", name: "x" }, { origin: "https://c.example" }] };

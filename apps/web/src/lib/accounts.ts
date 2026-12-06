@@ -188,6 +188,9 @@ export const createAccountsApi = (base: string, fetchFn: typeof fetch = fetch, s
         ...(port !== null && { udpPort: port }),
       };
     },
+    // Whether an invite link is a call (a link to a voice channel; see
+    // lib/room). false also for a bad link and an older server.
+    inviteIsCall: async (token: string) => ((await call(`/api/invite/${encodeURIComponent(token)}`).catch(() => ({}))) as { call?: unknown }).call === true,
     // a single administrator-configured identity provider; older servers have none.
     oidcProvider: async (): Promise<OidcProvider> => {
       const data = await call("/api/oidc").catch(() => ({})) as { enabled?: boolean; name?: string };

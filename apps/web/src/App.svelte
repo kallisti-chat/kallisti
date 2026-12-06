@@ -60,7 +60,7 @@
   import { fediResult, reauthInstance, withoutFediResult } from "./lib/fedi";
   import Toast from "./components/Toast.svelte";
   import RoomJoin from "./components/RoomJoin.svelte";
-  import { guestAccount, roomLink, roomScreen, type RoomChoice, type RoomPending } from "./lib/room";
+  import { guestAccount, roomLink, roomScreen, type RoomChoice, type RoomLink, type RoomPending } from "./lib/room";
 
   // The colour theme (see app.css), also before the login.
   const systemDark = matchMedia("(prefers-color-scheme: dark)");
@@ -222,7 +222,8 @@
           if (acc) fediNotice = fediBack.text;
           else if (fediBack.kind === "error") loginNote = fediBack.text;
         }
-        autoLogin(acc);
+        // A room link's screen is known first (an invite asks the server).
+        void roomKnown.then(() => autoLogin(acc));
       });
   // endAdded: the home login ends, and the added servers with it (see
   // lib/serverHub); not for a refused certificate (no login ended).
@@ -625,15 +626,21 @@
   // place and shown server: its server is shown, its client takes the link.
   const startAt = desktop ? null : readAddress(location.href, homeOrigin());
   // A room link of the home server (see lib/room): its join screen until
-  // Join (or "Log in instead"); then the client joins with the choice.
-  const room = startAt && startAt.host === null ? roomLink(startAt.path, homeOrigin()) : null;
-  let roomOpen = $state(room !== null);
+  // Join (or "Log in instead"); then the client joins with the choice. An
+  // invite link only if the server says it leads to a voice channel (else
+  // it may be a text channel's: the normal invite, no camera).
+  const roomAt = startAt && startAt.host === null ? roomLink(startAt.path, homeOrigin()) : null;
+  let room = $state<RoomLink | null>(null);
+  let roomOpen = $state(false);
+  const roomKnown = (roomAt && "invite" in roomAt ? untrack(() => api).inviteIsCall(roomAt.invite) : Promise.resolve(true)).then((call) => {
+    if (roomAt && call) (room = roomAt), (roomOpen = true);
+  });
   // The choice goes to the Client of that connection only (a reconnect
   // asks again).
   let roomGiven = $state.raw<{ connection: Connection | null; room: RoomPending } | null>(null);
   let guestsOff = $state(false);
   let roomServer = $state<string | null>(null);
-  if (room)
+  if (roomAt)
     void untrack(() => api)
       .serverInfo()
       .then((info) => ((guestsOff = info.inviteOnly === true), (roomServer = info.name)))
