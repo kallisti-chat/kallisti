@@ -35,6 +35,7 @@
   import { refuseFileDrop } from "./lib/composer";
   import { serverOrigin } from "./lib/serverList";
   import { localStore, safeGet, safeSet, tabStorage } from "./lib/storage";
+  import { keepShown, shownAfterRefresh } from "./lib/place";
   import { recoveryToken } from "./lib/recovery";
   import { connectWays, popupLogin, type ConnectPhase } from "./lib/popupLogin";
   import { proxyUrl } from "./lib/status";
@@ -609,6 +610,18 @@
   const { openInvite, openMessageLink } = links;
   let openUrl = new URLSearchParams(location.search).get("open");
   if (openUrl) history.replaceState(history.state, "", location.pathname);
+  // The added server this tab showed before a refresh, once the list is
+  // there (see lib/place keepShown); a link to open goes first.
+  let shownChecked = false;
+  $effect(() => {
+    if (!hub.loaded || owner === null || shownChecked) return;
+    const now = owner;
+    untrack(() => {
+      shownChecked = true;
+      const again = shownAfterRefresh(tab, now, openUrl);
+      if (again && hub.shown === null) selectServer(again);
+    });
+  });
   // Once the added servers are there (restored after the home connects).
   $effect(() => {
     if (openUrl && (hub.loaded || owner === null) && (connection?.state.status === "synced" || hub.servers.some((s) => openUrl!.startsWith(`${s.origin}/`) && s.session?.connection)))
@@ -765,7 +778,7 @@
 
 <svelte:window
   ononline={wakeAll}
-  onpagehide={() => allSessions().forEach((s) => (s.place && s.keepPlace(s.place, true), s.keepStreams()))}
+  onpagehide={() => (owner !== null && keepShown(tab, owner, hub.shown), allSessions().forEach((s) => (s.place && s.keepPlace(s.place, true), s.keepStreams())))}
   onpointerdowncapture={wakeSound}
   onkeydowncapture={wakeSound}
   ondragover={refuseFileDrop}

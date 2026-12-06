@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadPlace, placeKey, relinkDirect, savePlace, type Place } from "../src/lib/place";
+import { keepShown, loadPlace, placeKey, relinkDirect, savePlace, shownAfterRefresh, type Place } from "../src/lib/place";
 
 const memory = () => {
   const m = new Map<string, string>();
@@ -99,5 +99,23 @@ describe("relinkDirect", () => {
   it("other views stay as they are", () => {
     const v = { kind: "text" as const, id: 3 };
     expect(relinkDirect(v, users)).toBe(v);
+  });
+});
+
+describe("keepShown and shownAfterRefresh", () => {
+  const home = "https://home.example ann";
+  it("brings back the added server the tab showed, for the same home login", () => {
+    const s = memory();
+    keepShown(s, home, "https://other.example");
+    expect(shownAfterRefresh(s, home, null)).toBe("https://other.example");
+    expect(shownAfterRefresh(s, "https://home.example bob", null)).toBeNull();
+  });
+
+  it("nothing for the home server, and a link to open wins", () => {
+    const s = memory();
+    keepShown(s, home, null);
+    expect(shownAfterRefresh(s, home, null)).toBeNull();
+    keepShown(s, home, "https://other.example");
+    expect(shownAfterRefresh(s, home, "https://third.example/m/1")).toBeNull();
   });
 });
