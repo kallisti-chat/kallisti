@@ -1,0 +1,12 @@
+# For call.sh: Chromium (Playwright's headless shell), Node, Go, ffmpeg and
+# tc. Build and run from the repository root (the web app built first):
+#
+#   podman build -t kallisti-perf-call -f tests/perf/Containerfile.call tests/perf
+#   podman run --rm --cap-add NET_ADMIN -v "$PWD":/src -w /src -e NETEM=... kallisti-perf-call tests/perf/call.sh
+FROM docker.io/library/golang:1.27 AS go
+FROM mcr.microsoft.com/playwright:v1.64.1-noble
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg iproute2 && rm -rf /var/lib/apt/lists/*
+COPY --from=go /usr/local/go /usr/local/go
+ENV PATH=/usr/local/go/bin:$PATH GOFLAGS=-buildvcs=false
+RUN ln -s "$(ls -d /ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell | tail -1)" /usr/local/bin/chrome-headless-shell
+ENV CHROME=/usr/local/bin/chrome-headless-shell

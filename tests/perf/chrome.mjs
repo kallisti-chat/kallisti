@@ -8,8 +8,9 @@ import { join } from "node:path";
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// init: a script that runs in the page before the app; cpu: a slowdown.
-export const launch = async ({ init, cpu = 1 } = {}) => {
+// init: a script that runs in the page before the app; cpu: a slowdown;
+// args: more Chromium flags.
+export const launch = async ({ init, cpu = 1, args = [] } = {}) => {
   const CHROME = process.env.CHROME;
   if (!CHROME) throw new Error("set CHROME to a Chromium binary (see README.md)");
   const port = 9300 + Math.floor(Math.random() * 600);
@@ -28,6 +29,7 @@ export const launch = async ({ init, cpu = 1 } = {}) => {
       "--no-first-run",
       "--no-sandbox",
       "--disable-gpu",
+      ...args,
       "about:blank",
     ],
     { stdio: "ignore" },
