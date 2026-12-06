@@ -125,14 +125,29 @@ export const createTextView = (
   // few seconds. After a reconnect, marks the server missed go again.
   const pending = new Map<number, number>();
   let flush: ReturnType<typeof setTimeout> | undefined;
+  const sendMarks = () => {
+    clearTimeout(flush);
+    flush = undefined;
+    for (const [channel, m] of pending) connection().markRead(channel, m);
+    pending.clear();
+  };
   const queueMark = (id: number, message: number) => {
     pending.set(id, Math.max(pending.get(id) ?? 0, message));
-    flush ??= setTimeout(() => {
-      flush = undefined;
-      for (const [channel, m] of pending) connection().markRead(channel, m);
-      pending.clear();
-    }, MARK_DELAY_MS);
+    flush ??= setTimeout(sendMarks, MARK_DELAY_MS);
   };
+  // Waiting marks go at once when the view is hidden or the page goes (a
+  // close, a reload) and when the view ends: else what was just read is
+  // unread again at the next start.
+  $effect(() => {
+    if (!visible()) untrack(sendMarks);
+  });
+  $effect(() => {
+    window.addEventListener("pagehide", sendMarks);
+    return () => {
+      window.removeEventListener("pagehide", sendMarks);
+      sendMarks();
+    };
+  });
   $effect(() => {
     const reads = text.reads;
     untrack(() => {

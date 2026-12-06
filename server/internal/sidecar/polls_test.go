@@ -157,6 +157,11 @@ func TestEndingPolls(t *testing.T) {
 		!strings.Contains(r["text"].(string), "Yes") || !strings.Contains(r["text"].(string), "1 vote") {
 		t.Fatalf("result: %v", result)
 	}
+	// The result is the author's own message: read, as it is not sent from
+	// a session that would mark it.
+	if m := next(t, alice); m["type"] != "read" || m["message"] != r["id"] {
+		t.Fatalf("result not read: %v", m)
+	}
 	drain(bob)
 	bob.Handle([]byte(`{"type":"vote","message":` + early + `,"answers":[1]}`))
 	if m := next(t, bob); m["type"] != "error" {
@@ -170,6 +175,9 @@ func TestEndingPolls(t *testing.T) {
 	}
 	if m := next(t, alice); !strings.Contains(m["message"].(map[string]any)["text"].(string), "no votes") {
 		t.Fatalf("result: %v", m)
+	}
+	if m := next(t, alice); m["type"] != "read" {
+		t.Fatalf("result not read: %v", m)
 	}
 	h.EndDuePolls()
 	empty(t, alice)

@@ -75,6 +75,10 @@ func TestAgentAPI(t *testing.T) {
 	if code != http.StatusCreated || msg["text"] != "hello from an agent" || msg["author"] != "alice" || msg["bot"] != true {
 		t.Fatalf("post: %d %v", code, v)
 	}
+	// The user did not see what the agent wrote: it stays unread.
+	if m, _ := h.store.ReadMarks(7); len(m) != 0 {
+		t.Fatalf("alice marks %v", m)
+	}
 	// Others see it live, as any message.
 	if live := nextOf(t, bob, "message")["message"].(map[string]any); live["id"] != msg["id"] {
 		t.Fatalf("bob got %v", live)
