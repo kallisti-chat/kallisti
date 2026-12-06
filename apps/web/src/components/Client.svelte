@@ -131,9 +131,11 @@
   import ChannelDialog from "./ChannelDialog.svelte";
   import StreamPreview from "./StreamPreview.svelte";
   import StreamStage from "./StreamStage.svelte";
+  import RoomGrid from "./RoomGrid.svelte";
   import { shareSources } from "../lib/stream/client.svelte";
   import { isCamera, ownerOf, watchAction } from "../lib/stream/protocol";
   import { follow, leaving, NOTHING_WATCHED, type StreamMemory } from "../lib/stream/rewatch";
+  import { autoWatch, roomTiles } from "../lib/stream/roomGrid";
   import { KINDS, qualityOptions, type Kind, type Quality } from "../lib/stream/quality";
   import { goLiveEntries, isLive, streamBlock, type GoLiveAction } from "../lib/stream/goLive";
   import ChannelMenu from "./ChannelMenu.svelte";
@@ -1718,6 +1720,36 @@
       step.watch.forEach((id) => void streamClient.watch(id));
     });
   });
+  // The call (see lib/stream/roomGrid): the cameras in our voice channel
+  // play by themselves, each once while it is live (one we closed, or one
+  // that failed, stays closed); a new channel starts afresh.
+  // Kallisti servers only (their voice channels, not the lobby): Leave goes
+  // back to the lobby.
+  const inCall = $derived(lobby && voiceOn && channelId !== 0);
+  const tried = new Set<number>();
+  let triedIn: number | null = null;
+  let wasGone = false;
+  $effect(() => {
+    if (!streamClient) return;
+    const [streams, channel, inVoice, watching, gone] = [text.streams, channelId, inCall, streamClient.watching, streamClient.gone];
+    untrack(() => {
+      // A lost stream connection drops them all: one more try each.
+      if (triedIn !== (inVoice ? channel : null) || (gone && !wasGone)) tried.clear();
+      wasGone = gone;
+      triedIn = inVoice ? channel : null;
+      // Watched by other ways too (a click, see rewatch): its end counts.
+      for (const id of watching) tried.add(id);
+      for (const id of tried) if (!streams.some((s) => s.session === id)) tried.delete(id);
+      for (const id of autoWatch({ streams, channel, inVoice, me: me?.session, watching, declined: tried })) {
+        tried.add(id);
+        void streamClient.watch(id);
+      }
+    });
+  });
+  const callTiles = $derived(inCall ? roomTiles(users, text.streams, channelId, me?.session) : []);
+  // Shown in the voice channel's own view while a camera is on there.
+  const callShown = $derived(inCall && view.kind === "voice" && dm === null && (!!streamClient?.sharing.camera || callTiles.some((c) => c.camera !== null)));
+  const callCameras = $derived(new Set(callTiles.flatMap((c) => (c.camera === null ? [] : [c.camera]))));
   $effect(() => {
     streamClient?.setCameraDevice(prefs.cameraDeviceId);
   });
@@ -2505,9 +2537,27 @@
     <button class="backdrop" aria-label={t("client.closePanel")} onclick={() => (panel = "chat")}></button>
   {/if}
   {#snippet stage()}
-    {#if streamClient}
+    {#if streamClient && callShown && me}
+      {@const cameraEntry = goLive.entries.find((e) => e.action === "camera")}
+      {@const muted = me.selfMute || me.selfDeaf}
+      <RoomGrid
+        tiles={callTiles}
+        watching={streamClient.watching}
+        {speaking}
+        attach={streamClient.attach}
+        onWatch={(id) => void streamClient?.watch(id)}
+        me={{ session: me.session, name: me.name, muted }}
+        camera={{ media: streamClient.preview.camera, off: cameraEntry ? cameraEntry.off : t("login.roomNoCamera") }}
+        onMic={() => updateSelf(muted ? { selfMute: false, selfDeaf: false } : { selfMute: true, selfDeaf: me.selfDeaf })}
+        onCamera={() => toggleStream("camera")}
+        onLeave={leaveVoice}
+      />
+    {/if}
+    <!-- In the call view the cameras are in the grid; the rest (screen shares) here. -->
+    {@const others = streamClient?.watching.filter((id) => !(callShown && callCameras.has(id))) ?? []}
+    {#if streamClient && others.length}
       <StreamStage
-        sessions={streamClient.watching}
+        sessions={others}
         nameOf={nameOfSession}
         attach={streamClient.attach}
         onClose={closeStream}
@@ -2587,7 +2637,7 @@
             openSide("search");
           }
         : undefined}
-      stage={streamClient?.watching.length ? stage : undefined}
+      stage={callShown || streamClient?.watching.length ? stage : undefined}
       error={("error" in pane ? pane.error : null) ?? streamClient?.error}
       onPins={text.voiceChats && chatId !== null
         ? () => openSide(toggleSide(side, !phone || panel === "members", "pins"))

@@ -148,4 +148,11 @@ export default {
   "media.stickerEmojiInvalid": "関連絵文字が絵文字ではありません",
   "media.streamConnectFailed": "配信用に接続できません。",
   "media.cannotEncode": "このブラウザーは配信用の動画をエンコードできません。",
+  "media.call": "通話",
+  "media.showCamera": "カメラを表示",
+  "media.micOff": "マイクオフ",
+  "media.micOn": "マイクをオンにする",
+  "media.micOffAction": "マイクをオフにする",
+  "media.leaveCall": "通話から退出",
+  "media.callAlone": "まだ他に誰もいません。通話リンクを送って招待しましょう。",
 } satisfies Translation<typeof en>;

@@ -160,4 +160,11 @@ export default {
   "media.stickerEmojiInvalid": "The related emoji is not an emoji",
   "media.streamConnectFailed": "Cannot connect for streaming.",
   "media.cannotEncode": "This browser cannot encode video for streaming.",
+  "media.call": "Call",
+  "media.showCamera": "Show camera",
+  "media.micOff": "Microphone off",
+  "media.micOn": "Turn on microphone",
+  "media.micOffAction": "Turn off microphone",
+  "media.leaveCall": "Leave the call",
+  "media.callAlone": "Nobody else is here yet. Send the call link to invite people.",
 } as const satisfies Messages;
