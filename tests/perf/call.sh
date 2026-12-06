@@ -28,8 +28,9 @@ rm -rf "$work/kallisti.db" "$work/kallisti.db-wal" "$work/kallisti.db-shm" "$wor
 if [ -n "${SERVER_BIN:-}" ]; then cp "$SERVER_BIN" "$work/bin/server"; else (cd "$root/server" && go build -o "$work/bin/" ./cmd/server); fi
 
 # The source: a white picture for 0.1 s and a 1 kHz beep for 0.1 s at the
-# start of each period (640x480, 30 fps; 48 kHz mono). Chromium loops them.
-ffmpeg -loglevel error -y -f lavfi -i "color=black:s=640x480:r=30:d=$period,drawbox=c=white:t=fill:enable='lt(t,0.1)'" -pix_fmt yuv420p "$work/flash.y4m"
+# start of each period (640x480, 30 fps; 48 kHz mono), a grey bar on top
+# all the time. Chromium loops them.
+ffmpeg -loglevel error -y -f lavfi -i "color=black:s=640x480:r=30:d=$period,drawbox=c=gray:t=fill:h=40,drawbox=c=white:t=fill:enable='lt(t,0.1)'" -pix_fmt yuv420p "$work/flash.y4m"
 ffmpeg -loglevel error -y -f lavfi -i "aevalsrc='if(lt(t,0.1),0.5*sin(2*PI*1000*t),0)':s=48000:d=$period" -ac 1 "$work/beep.wav"
 
 pids=""

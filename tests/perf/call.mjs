@@ -11,6 +11,10 @@
 //
 // DURATION: seconds of call (default 40). PERIOD: seconds between flashes
 // (default 2, as made by call.sh); delays over it are not matched.
+// ROTATE=180: the sender's camera gives its pixels upside down, with
+// frames that say to turn them by 180 degrees (as a tablet's camera); the
+// receiver counts pictures with the source's grey bar on top (upright) or
+// at the bottom.
 import { writeFileSync } from "node:fs";
 import { launch, sleep } from "./chrome.mjs";
 
@@ -18,12 +22,13 @@ const [room, video, audio, out] = process.argv.slice(2);
 if (!room || !video || !audio) throw new Error("usage: node call.mjs <room URL> <video.y4m> <audio.wav> [out.json]");
 const DURATION = Number(process.env.DURATION ?? 40);
 const PERIOD = Number(process.env.PERIOD ?? 2);
+const ROTATE = Number(process.env.ROTATE ?? 0);
 
 // Both pages: log.video and log.audio get the wall-clock times of flashes
 // and beeps. Headless Chrome crashes on enumerateDevices (see
 // tests/voice), so there are none.
 const common = `
-  const log = (window.__call = { video: [], audio: [] });
+  const log = (window.__call = { video: [], audio: [], upright: 0, upsideDown: 0, rotated: null });
   const wall = () => performance.timeOrigin + performance.now();
   navigator.mediaDevices.enumerateDevices = async () => [];
   // A beep starts after this much quiet (s), above this level.
@@ -81,6 +86,20 @@ const sender = `(() => {${common}
       }
     })();
   };
+  // The app's reader of the camera gets the turned frames.
+  const turn = (f) => {
+    const c = new OffscreenCanvas(f.displayWidth, f.displayHeight), x = c.getContext("2d");
+    x.translate(c.width, c.height); x.rotate(Math.PI); x.drawImage(f, 0, 0);
+    return new VideoFrame(c, { timestamp: f.timestamp, rotation: 180 });
+  };
+  if (${ROTATE === 180}) window.MediaStreamTrackProcessor = class {
+    constructor(init) {
+      const readable = new Processor(init).readable;
+      this.readable = init.track.kind !== "video" ? readable : readable.pipeThrough(new TransformStream({
+        transform(f, c) { const r = turn(f); log.rotated = r.rotation ?? "none"; f.close(); c.enqueue(r); },
+      }));
+    }
+  };
   const gum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
   navigator.mediaDevices.getUserMedia = async (c) => {
     const media = await gum(c);
@@ -96,7 +115,12 @@ const receiver = `(() => {${common}
   const drawImage = CanvasRenderingContext2D.prototype.drawImage;
   CanvasRenderingContext2D.prototype.drawImage = function (img, ...a) {
     const r = drawImage.call(this, img, ...a);
-    if (img instanceof VideoFrame) flash(this.getImageData(this.canvas.width >> 1, this.canvas.height >> 1, 1, 1).data[1], wall());
+    if (img instanceof VideoFrame) {
+      const { width: w, height: h } = this.canvas;
+      const [mid, top, bottom] = [h >> 1, h * 0.03, h * 0.97].map((y) => this.getImageData(w >> 1, y | 0, 1, 1).data[1]);
+      flash(mid, wall());
+      if (mid < 128 && Math.abs(top - bottom) > 64) top > bottom ? log.upright++ : log.upsideDown++;
+    }
     return r;
   };
   const connect = AudioNode.prototype.connect;
@@ -179,4 +203,5 @@ const row = (name, xs) => `${name.padEnd(18)} ${String(xs.length).padStart(3)}  
 console.log(row("voice delay", voice.map((v) => v.d)));
 console.log(row("picture delay", picture.map((v) => v.d)));
 console.log(row("picture - voice", offsets));
+console.log(`orientation: ${got.upright} upright, ${got.upsideDown} upside down (sender frames say rotation ${sent.rotated ?? 0})`);
 if (out) writeFileSync(out, JSON.stringify({ duration: DURATION, period: PERIOD, sent, got, voice, picture, offsets }));
