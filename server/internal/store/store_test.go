@@ -624,6 +624,71 @@ func TestReadMarks(t *testing.T) {
 	}
 }
 
+func TestReadOwnMessage(t *testing.T) {
+	s := open(t)
+	s.EnsureChannels([]string{"general", "random"})
+	chans, _ := s.Channels()
+	general := chans[0].ID
+	add := func(author string, id uint32) int64 {
+		t.Helper()
+		m, err := s.AddMessage(NewMessage{ChannelID: general, Author: author, Verified: true, AuthorID: id, Text: "hi", At: time.UnixMilli(1)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m.ID
+	}
+	mark := func() int64 {
+		t.Helper()
+		m, err := s.ReadMarks(1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m[general]
+	}
+	read := func(message int64, want bool) {
+		t.Helper()
+		if moved, err := s.ReadOwnMessage(1, general, message); err != nil || moved != want {
+			t.Fatalf("message %d: moved %v %v, want %v", message, moved, err, want)
+		}
+	}
+	// The first message of a chat, and one after one's own that was not
+	// marked (the mark then passes both).
+	first := add("alice", 1)
+	read(first, true)
+	add("alice", 1)
+	third := add("alice", 1)
+	read(third, true)
+	if mark() != third {
+		t.Fatalf("mark %d", mark())
+	}
+	read(first, false) // never back
+	// Not past an unread message of somebody else, until that is read.
+	other := add("bob", 2)
+	own := add("alice", 1)
+	read(own, false)
+	if mark() != third {
+		t.Fatalf("mark %d", mark())
+	}
+	s.SetReadMark(1, general, other)
+	read(own, true)
+	// A guest's message (no author id) is somebody else's.
+	if _, err := s.AddMessage(NewMessage{ChannelID: general, Author: "guest", Text: "hi", At: time.UnixMilli(1)}); err != nil {
+		t.Fatal(err)
+	}
+	last := add("alice", 1)
+	read(last, false)
+	// Nor past what an agent posted for the user.
+	s.SetReadMark(1, general, last)
+	if _, err := s.AddMessage(NewMessage{ChannelID: general, Author: "alice", Verified: true, AuthorID: 1, Text: "hi", At: time.UnixMilli(1), Bot: true}); err != nil {
+		t.Fatal(err)
+	}
+	read(add("alice", 1), false)
+	// Other chats do not count.
+	if moved, err := s.ReadOwnMessage(1, chans[1].ID, 99); err != nil || !moved {
+		t.Fatalf("other chat: %v %v", moved, err)
+	}
+}
+
 func TestMessagesAfter(t *testing.T) {
 	s := open(t)
 	s.EnsureChannels([]string{"general"})

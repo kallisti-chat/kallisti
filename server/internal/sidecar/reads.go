@@ -262,12 +262,36 @@ func (h *Hub) setReadMark(user uint32, channel, message int64, back bool) {
 		slog.Error("read mark", "err", err)
 		return
 	}
+	h.sendReadMark(user, channel, message, back, nil)
+}
+
+// readOwn counts a new message as read by its author (a registered user),
+// in every session: one's own message never makes a chat unread, also sent
+// from another device, a Mumble client, or for the user (a poll's result).
+// Unread messages of others before it stay unread. The sending connection
+// `by` is not told: the message is in its view, and it marks it itself.
+func (h *Hub) readOwn(from mumble.Identity, m store.Message, by *Conn) {
+	if !from.Registered || m.Bot { // an agent's post: the user did not see it
+		return
+	}
+	moved, err := h.store.ReadOwnMessage(from.UserID, m.ChannelID, m.ID)
+	if err != nil {
+		slog.Error("read mark", "err", err)
+		return
+	}
+	if moved {
+		h.sendReadMark(from.UserID, m.ChannelID, m.ID, false, by)
+	}
+}
+
+// sendReadMark tells a user's web sessions a read mark (but `except`).
+func (h *Hub) sendReadMark(user uint32, channel, message int64, back bool, except *Conn) {
 	msg := map[string]any{"type": "read", "channel": channel, "message": message}
 	if back {
 		msg["back"] = true
 	}
 	h.eachReady(func(c *Conn, id mumble.Identity) {
-		if id.Registered && id.UserID == user {
+		if id.Registered && id.UserID == user && c != except {
 			c.send(msg)
 		}
 	})

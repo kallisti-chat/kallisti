@@ -1428,6 +1428,26 @@ func (s *Store) SetReadMark(userID uint32, channel, message int64) error {
 	return err
 }
 
+// ReadOwnMessage moves a user's read mark in a channel to a message of
+// their own, unless a message of somebody else between the mark and it is
+// still unread; it reports whether the mark moved. The user's own messages
+// never count as unread; those an agent posted for them (Bot) are not
+// their own here: the user did not see them.
+func (s *Store) ReadOwnMessage(userID uint32, channel, message int64) (bool, error) {
+	res, err := s.db.Exec(`INSERT INTO read_marks_by_user (user_id, channel_id, message_id)
+		SELECT ?, ?, ? WHERE NOT EXISTS (
+			SELECT 1 FROM messages WHERE channel_id = ? AND id < ?
+				AND id > coalesce((SELECT message_id FROM read_marks_by_user WHERE user_id = ? AND channel_id = ?), 0)
+				AND NOT (verified = 1 AND author_id IS ? AND bot = 0))
+		ON CONFLICT (user_id, channel_id) DO UPDATE SET message_id = excluded.message_id WHERE excluded.message_id > message_id`,
+		userID, channel, message, channel, message, userID, channel, userID)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
+
 // ResetReadMark sets a user's read mark in a channel, also back (mark
 // unread).
 func (s *Store) ResetReadMark(userID uint32, channel, message int64) error {

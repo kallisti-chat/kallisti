@@ -1121,6 +1121,7 @@ func (h *Hub) storeMumble(from mumble.Identity, where chat, text string, images 
 		}
 		n, last = n+1, m.ID
 		h.sendTo(where, map[string]any{"type": "message", "message": h.toWire(m)})
+		h.readOwn(from, m, nil)
 		h.pushFor(where, m)
 	}
 	// Only registered users' images are kept (with their upload quota):
@@ -1335,6 +1336,7 @@ func (h *Hub) deliver(from mumble.Identity, ch chat, m store.Message, by *Conn, 
 			conn.sendRaw(evb)
 		}
 	}
+	h.readOwn(from, m, by)
 	if ch.direct {
 		h.relayDirect(from, ch, m)
 	}

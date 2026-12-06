@@ -92,6 +92,71 @@ func TestMarkRead(t *testing.T) {
 	}
 }
 
+// One's own message never makes a chat unread: the server reads it for its
+// author, so a client that goes away before it sends its mark (or a send
+// from another device) leaves no unread chat behind.
+func TestOwnMessagesAreRead(t *testing.T) {
+	h := newHub(t, "general")
+	id := h.channels[0].ID
+	general := strconv.FormatInt(id, 10)
+	send := func(c *Conn, text string) float64 {
+		t.Helper()
+		c.Handle([]byte(`{"type":"send","channel":` + general + `,"text":"` + text + `"}`))
+		m := next(t, c)
+		if m["type"] != "message" {
+			t.Fatalf("send: %v", m)
+		}
+		return m["message"].(map[string]any)["id"].(float64)
+	}
+	tab1 := joinAs(t, h, mumble.Identity{Session: 1, Name: "Alice", Registered: true, UserID: 3})
+	tab2 := joinAs(t, h, mumble.Identity{Session: 2, Name: "Alice", Registered: true, UserID: 3})
+	bob := joinAs(t, h, mumble.Identity{Session: 3, Name: "bob", Registered: true, UserID: 4})
+	drain(tab1, tab2, bob)
+
+	first := send(tab1, "one")
+	empty(t, tab1) // the sender marks it itself
+	if m := next(t, tab2); m["type"] != "message" {
+		t.Fatalf("other tab: %v", m)
+	}
+	if m := next(t, tab2); m["type"] != "read" || jsonNum(m["channel"]) != general || m["message"] != first {
+		t.Fatalf("other tab: %v", m)
+	}
+	if m, _ := h.store.ReadMarks(3); float64(m[id]) != first {
+		t.Fatalf("alice marks %v", m)
+	}
+	if m, _ := h.store.ReadMarks(4); len(m) != 0 {
+		t.Fatalf("bob marks %v", m)
+	}
+	// A reconnect: nothing unread.
+	again := h.Connect()
+	t.Cleanup(again.Close)
+	again.SetIdentity(mumble.Identity{Session: 5, Name: "Alice", Registered: true, UserID: 3})
+	ready := next(t, again)
+	latest := ready["summary"].([]any)[0].(map[string]any)["latest"]
+	if ready["reads"].(map[string]any)[general] != latest || latest != first {
+		t.Fatalf("ready: reads %v summary %v", ready["reads"], ready["summary"])
+	}
+	again.Close()
+
+	// Bob's unread message stays unread, also once Alice wrote after it.
+	send(bob, "two")
+	drain(tab1, tab2, bob)
+	send(tab1, "three")
+	if m := next(t, tab2); m["type"] != "message" {
+		t.Fatalf("other tab: %v", m)
+	}
+	empty(t, tab2)
+	if m, _ := h.store.ReadMarks(3); float64(m[id]) != first {
+		t.Fatalf("alice marks %v", m)
+	}
+	// Guests have no marks.
+	guest := joinAs(t, h, mumble.Identity{Session: 6, Name: "guest"})
+	send(guest, "four")
+	if m, _ := h.store.ReadMarks(0); len(m) != 0 {
+		t.Fatalf("guest marks %v", m)
+	}
+}
+
 func TestMarkReadReachesTheAccountsOtherSessions(t *testing.T) {
 	h := newHub(t, "general")
 	general := strconv.FormatInt(h.channels[0].ID, 10)
