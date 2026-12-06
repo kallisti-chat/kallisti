@@ -1,7 +1,7 @@
 import { createStreamStats, type StreamStats } from "./stats";
 import { voiceDecoder, type VoiceDecoder } from "../voice/codec";
 import { shouldFallBack } from "../voice/fallback";
-import { createPlayout, lastDue, type Playout } from "./playout";
+import { createPlayout, lastDue, playoutFor, type Playout } from "./playout";
 import { t } from "../i18n.svelte";
 import { cannotPlay, decodeFrame, decodeWatch, encodeFrame, pickCodec, previewSize } from "./protocol";
 import { DEFAULT_LIMITS, DEFAULT_QUALITY, KINDS, cameraConstraints, encoding, nextCamera, parseLimits, sources, type Kind, type Limits, type Quality } from "./quality";
@@ -404,7 +404,7 @@ export const createStreamClient = (url: string, token: () => Promise<string>, au
       canvas: null,
       sound: null,
       gain: null,
-      playout: createPlayout(),
+      playout: createPlayout(playoutFor(session)),
       pending: [],
       decoding: new Map(),
       queue: [],
