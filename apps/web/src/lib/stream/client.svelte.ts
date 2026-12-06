@@ -724,14 +724,19 @@ const draw = (v: Viewer, frame: VideoFrame) => {
 };
 
 // A frame drawn as it is shown: a rotated or flipped one (see orientation)
-// becomes upright pixels (WebCodecs: drawing applies rotation and flip).
+// becomes upright pixels (WebCodecs: drawing applies rotation and flip;
+// the display size is the turned one). One canvas for all of them.
+let uprightCanvas: OffscreenCanvas | null = null;
 const upright = (frame: VideoFrame): VideoFrame => {
   if (!turned(frame as { rotation?: number; flip?: boolean })) return frame;
-  const canvas = new OffscreenCanvas(frame.displayWidth, frame.displayHeight);
-  canvas.getContext("2d")?.drawImage(frame, 0, 0);
-  const out = new VideoFrame(canvas, { timestamp: frame.timestamp });
-  frame.close();
-  return out;
+  try {
+    const c = (uprightCanvas ??= new OffscreenCanvas(1, 1));
+    if (c.width !== frame.displayWidth || c.height !== frame.displayHeight) [c.width, c.height] = [frame.displayWidth, frame.displayHeight];
+    c.getContext("2d")?.drawImage(frame, 0, 0);
+    return new VideoFrame(c, { timestamp: frame.timestamp });
+  } finally {
+    frame.close();
+  }
 };
 
 const soundSupported = async () =>
