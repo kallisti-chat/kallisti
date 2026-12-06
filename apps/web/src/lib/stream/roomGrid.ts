@@ -14,7 +14,8 @@ export const AUTO_WATCH_MAX = 6;
 export const autoWatch = (s: { streams: readonly Live[]; channel: number; inVoice: boolean; me: number | undefined; watching: readonly number[]; declined: ReadonlySet<number> }) => {
   if (!s.inVoice) return [];
   const cameras = s.streams.filter((l) => l.channel === s.channel && isCamera(l.session) && ownerOf(l.session) !== s.me).map((l) => l.session);
-  const room = AUTO_WATCH_MAX - cameras.filter((id) => s.watching.includes(id)).length;
+  // Closed ones count too: closing one does not start the next.
+  const room = AUTO_WATCH_MAX - cameras.filter((id) => s.watching.includes(id) || s.declined.has(id)).length;
   return cameras.filter((id) => !s.watching.includes(id) && !s.declined.has(id)).slice(0, Math.max(0, room));
 };
 

@@ -655,6 +655,7 @@
       credentials = { username: guest?.name ?? name ?? "", account: !!guest };
     }
     await start(credentials);
+    // In time: its Client mounts only once synced, after this.
     roomGiven = { connection: session.connection, room: { ...choice, voice: room && "voice" in room ? room.voice : null } };
     roomOpen = false; // after: no login form while it connects
   };
