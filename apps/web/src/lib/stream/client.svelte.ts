@@ -677,9 +677,15 @@ export const createStreamClient = (url: string, token: () => Promise<string>, au
     watch,
     unwatch: (session: number) => unwatch(session),
     // Where a watched stream is drawn (null: nowhere for now).
-    attach: (session: number, canvas: HTMLCanvasElement | null) => {
+    attach: (session: number, canvas: HTMLCanvasElement) => {
       const v = watched.get(session);
       if (v) v.canvas = canvas;
+    },
+    // Only its own: a stream moving to another canvas (the stage, the call
+    // grid) may be attached there first.
+    detach: (session: number, canvas: HTMLCanvasElement) => {
+      const v = watched.get(session);
+      if (v?.canvas === canvas) v.canvas = null;
     },
     close: () => {
       closed = gone = true;

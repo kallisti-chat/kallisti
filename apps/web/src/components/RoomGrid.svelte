@@ -13,6 +13,7 @@
     watching,
     speaking,
     attach,
+    detach,
     onWatch,
     me,
     camera,
@@ -23,7 +24,8 @@
     tiles: RoomTile[];
     watching: readonly number[];
     speaking: ReadonlySet<number>;
-    attach: (id: number, canvas: HTMLCanvasElement | null) => void;
+    attach: (id: number, canvas: HTMLCanvasElement) => void;
+    detach: (id: number, canvas: HTMLCanvasElement) => void;
     // A live camera we closed: watched again on a click.
     onWatch: (id: number) => void;
     me: { session: number; name: string; muted: boolean };
@@ -39,7 +41,7 @@
 
   const canvasOf = (canvas: HTMLCanvasElement, id: number) => {
     attach(id, canvas);
-    return { destroy: () => attach(id, null) };
+    return { destroy: () => detach(id, canvas) };
   };
   const videoOf = (video: HTMLVideoElement, media: MediaStream) => {
     video.srcObject = media;
@@ -100,7 +102,7 @@
      the pane but keeps a strip of its chat; no switch between them). */
   .room {
     position: relative;
-    flex: 4 1 0;
+    flex: 2 1 0;
     min-height: 0;
     display: flex;
     flex-direction: column;
@@ -218,5 +220,9 @@
   .controls button.off,
   .controls .leave {
     background: var(--danger);
+  }
+  /* Off: the icon crossed out in white on the red. */
+  .controls button.off :global(svg path) {
+    stroke: currentColor;
   }
 </style>

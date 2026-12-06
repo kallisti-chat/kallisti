@@ -161,6 +161,7 @@
     display: flex;
     gap: 8px;
   }
+  /* On: the accent's outline; off: red, the icon crossed out. */
   .toggles button {
     flex: 1;
     display: flex;
@@ -168,13 +169,19 @@
     justify-content: center;
     gap: 8px;
     min-height: 44px;
+    border: 2px solid var(--accent);
     border-radius: 4px;
     background: var(--bg-active);
+    color: var(--accent);
     font-weight: 600;
   }
   .toggles button.off {
+    border-color: var(--danger);
     background: var(--danger);
     color: #fff;
+  }
+  .toggles button.off :global(svg path) {
+    stroke: currentColor;
   }
   label {
     display: flex;

@@ -2545,6 +2545,7 @@
         watching={streamClient.watching}
         {speaking}
         attach={streamClient.attach}
+        detach={streamClient.detach}
         onWatch={(id) => void streamClient?.watch(id)}
         me={{ session: me.session, name: me.name, muted }}
         camera={{ media: streamClient.preview.camera, off: cameraEntry ? cameraEntry.off : t("login.roomNoCamera") }}
@@ -2560,6 +2561,7 @@
         sessions={others}
         nameOf={nameOfSession}
         attach={streamClient.attach}
+        detach={streamClient.detach}
         onClose={closeStream}
         volumeOf={streamClient.volumeOf}
         onVolume={streamClient.setVolume}
