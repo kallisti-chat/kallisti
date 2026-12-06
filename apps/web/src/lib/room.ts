@@ -27,6 +27,19 @@ export const roomScreen = (room: RoomLink | null, account: Pick<Account, "name">
 // camera on or off, the microphone on or off.
 export type RoomChoice = { camera: boolean; mic: boolean };
 
+// The choice bound to its link: a voice channel, or (voice null) the
+// invite of this load until the server says where it leads. Else a later
+// link (after a failed invite) would join without the question.
+export type RoomPending = RoomChoice & { voice: number | null };
+
+// A join of voice channel id is asked: the choice if it is for id. A voice
+// link's choice goes either way (this was its join); an invite's waits.
+export const roomJoin = (p: RoomPending | null, id: number) => ({ choice: p?.voice === id ? p : null, rest: p?.voice === null ? p : null });
+
+// The invite's answer: the voice channel it joined; null: another kind of
+// place, or the redeem failed (then the choice goes).
+export const roomInvited = (p: RoomPending | null, voice: number | null) => (p?.voice !== null ? p : voice === null ? null : { ...p, voice });
+
 // A guest account with this name (the server's browser check first, where
 // it has one); null: no guest account (the server has none, or this
 // browser cannot do the check): join as a classic guest, as the login

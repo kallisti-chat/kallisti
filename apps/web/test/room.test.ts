@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { roomLink, roomScreen } from "../src/lib/room";
+import { roomInvited, roomJoin, roomLink, roomScreen } from "../src/lib/room";
 
 const site = "https://hanna.kallisti.chat";
 
@@ -30,5 +30,25 @@ describe("roomScreen", () => {
 
   it("is not shown without a room link", () => {
     expect(roomScreen(null, null, false)).toBeNull();
+  });
+});
+
+describe("the room choice", () => {
+  const voice = { camera: true, mic: true, voice: 7 };
+  const invite = { camera: true, mic: true, voice: null };
+
+  it("is for its own voice channel only, and for one join", () => {
+    expect(roomJoin(voice, 7)).toEqual({ choice: voice, rest: null });
+    expect(roomJoin(voice, 8)).toEqual({ choice: null, rest: null });
+  });
+
+  it("waits for the invite's answer, then is for its voice channel", () => {
+    expect(roomJoin(invite, 7)).toEqual({ choice: null, rest: invite });
+    expect(roomInvited(invite, 7)).toEqual(voice);
+  });
+
+  it("goes when the invite fails or leads to no voice channel", () => {
+    expect(roomInvited(invite, null)).toBeNull();
+    expect(roomInvited(voice, null)).toBe(voice); // not an invite's choice
   });
 });

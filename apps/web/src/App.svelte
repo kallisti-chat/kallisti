@@ -60,7 +60,7 @@
   import { fediResult, reauthInstance, withoutFediResult } from "./lib/fedi";
   import Toast from "./components/Toast.svelte";
   import RoomJoin from "./components/RoomJoin.svelte";
-  import { guestAccount, roomLink, roomScreen, type RoomChoice } from "./lib/room";
+  import { guestAccount, roomLink, roomScreen, type RoomChoice, type RoomPending } from "./lib/room";
 
   // The colour theme (see app.css), also before the login.
   const systemDark = matchMedia("(prefers-color-scheme: dark)");
@@ -628,13 +628,9 @@
   // Join (or "Log in instead"); then the client joins with the choice.
   const room = startAt && startAt.host === null ? roomLink(startAt.path, homeOrigin()) : null;
   let roomOpen = $state(room !== null);
-  // The choice goes to the first Client only (a reconnect asks again).
-  let roomChoice: RoomChoice | null = null;
-  const roomFor = (id: string) => {
-    const choice = id === "" ? roomChoice : null;
-    if (choice) roomChoice = null;
-    return choice;
-  };
+  // The choice goes to the Client of that connection only (a reconnect
+  // asks again).
+  let roomGiven = $state.raw<{ connection: Connection | null; room: RoomPending } | null>(null);
   let guestsOff = $state(false);
   let roomServer = $state<string | null>(null);
   if (room)
@@ -651,8 +647,8 @@
       if (guest) (account = guest), (ownerKnown = true);
       credentials = { username: guest?.name ?? name ?? "", account: !!guest };
     }
-    roomChoice = choice;
     await start(credentials);
+    roomGiven = { connection: session.connection, room: { ...choice, voice: room && "voice" in room ? room.voice : null } };
     roomOpen = false; // after: no login form while it connects
   };
   // Not joined from the screen: the normal login, or the app as it opens.
@@ -918,7 +914,7 @@
         {/if}
         <!-- While lost, the old view stays readable but takes no input (it would be lost); the rail does. -->
         {#key s.connection}
-          <Client connection={s.connection} link={links.linkFor(id)} onLinkUsed={() => links.used(id)} onInvite={openInvite} onServerLink={openMessageLink} onBadge={(b) => setBadge(id, b)} active={shown} pttHere={pttOn(id)} remoteVoice={remoteVoiceFor(id)} onShow={() => selectServer(id)} lost={s.lost} {rail} resume={s.place} onPlace={(p) => s.keepPlace(p)} address={startFor(id)} room={roomFor(id)} goTo={followed?.id === id ? followed : null} onAddress={(path, push) => (viewPaths[id] = { path, push })} {audioState} {audioDemand} onRestartAudio={restartAudio} drafts={s.drafts} pendingFiles={s.pendingFiles} streams={s.streams} {...own} />
+          <Client connection={s.connection} link={links.linkFor(id)} onLinkUsed={() => links.used(id)} onInvite={openInvite} onServerLink={openMessageLink} onBadge={(b) => setBadge(id, b)} active={shown} pttHere={pttOn(id)} remoteVoice={remoteVoiceFor(id)} onShow={() => selectServer(id)} lost={s.lost} {rail} resume={s.place} onPlace={(p) => s.keepPlace(p)} address={startFor(id)} room={id === "" && roomGiven?.connection === s.connection ? roomGiven.room : null} goTo={followed?.id === id ? followed : null} onAddress={(path, push) => (viewPaths[id] = { path, push })} {audioState} {audioDemand} onRestartAudio={restartAudio} drafts={s.drafts} pendingFiles={s.pendingFiles} streams={s.streams} {...own} />
         {/key}
       </div>
     {/if}

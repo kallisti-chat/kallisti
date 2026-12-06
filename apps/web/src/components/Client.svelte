@@ -165,7 +165,7 @@
   import { railBadge, tabTitle, type RailBadge } from "../lib/title";
   import { inviteTarget, messageLink, parseMessageLink, plainLink, voiceLink, type ChannelLink } from "../lib/messageLink";
   import { viewPath } from "../lib/address";
-  import type { RoomChoice } from "../lib/room";
+  import { roomInvited, roomJoin, type RoomChoice, type RoomPending } from "../lib/room";
   import { registrationLink } from "../lib/registration";
   import { recoveryLink } from "../lib/recovery";
   import { inviteLink, inviteOf, invitePlace, parseInviteLink } from "../lib/invites";
@@ -265,7 +265,7 @@
     goTo?: { url: string } | null;
     // Joined from a room link's screen (see lib/room): its voice channel
     // without a question, the microphone and camera as chosen there.
-    room?: RoomChoice | null;
+    room?: RoomPending | null;
     onAddress?: (path: string, push: boolean) => void;
     // My friends list (see lib/friends): this server's users in it, all of
     // them with where they are (on top of the member list), a direct chat
@@ -897,8 +897,8 @@
   let joinAsk = $state<number | null>(null);
   const callNow = $derived((voiceOn && !(lobby && channelId === 0)) || remoteVoice ? "here" : elsewhere ? "device" : "none");
   const askJoin = (id: number) => {
-    const choice = roomPending; // for the first link only
-    roomPending = null;
+    const { choice, rest } = roomJoin(roomPending, id); // for its own link only
+    roomPending = rest;
     if (!server.channels[id]) {
       flash(t("client.channelUnavailable"));
       return false;
@@ -1023,9 +1023,11 @@
   let newWebhook = $state<{ channel: number; id: number; token: string } | null>(null);
   $effect(() =>
     connection.onTextEvent((ev) => {
+      // A failed redeem says only this (see redeemInvite).
+      if (ev.type === "error" && "about" in ev && ev.about === "manage") roomPending = roomInvited(roomPending, null);
       if (ev.type !== "invite-joined") return;
       const place = invitePlace(ev);
-      if (place.kind !== "voice") roomPending = null; // a room is a voice channel
+      roomPending = roomInvited(roomPending, place.kind === "voice" ? place.id : null); // a room is a voice channel
       if (place.kind === "text") show(place);
       else if (place.kind === "category") flash(t("client.categoryJoined"));
       else askJoin(place.id);
