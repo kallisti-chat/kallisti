@@ -52,3 +52,11 @@ export const relinkDirect = (view: View, users: { session: number; name: string;
   const user = users.find((u) => (view.userId != null ? u.userId === view.userId : u.userId == null && u.name === view.name));
   return { ...view, session: user?.session ?? null };
 };
+
+// Which added server the tab shows (null: the home server), kept per tab
+// across a refresh for the same home login, as the place is per server.
+const shownKey = (owner: string) => `shown:${owner}`;
+export const keepShown = (storage: Storage, owner: string, origin: string | null) => safeSet(storage, shownKey(owner), origin ?? "");
+// The server to show again after a refresh; a link to open goes first.
+export const shownAfterRefresh = (storage: Storage, owner: string, openUrl: string | null): string | null =>
+  openUrl ? null : safeGet(storage, shownKey(owner)) || null;
