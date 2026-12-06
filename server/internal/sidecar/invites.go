@@ -6,7 +6,9 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"log/slog"
+	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"kallisti.chat/server/internal/mumble"
@@ -199,4 +201,37 @@ func (h *Hub) firstInCategory(id mumble.Identity, channel uint32) (c wireChannel
 		}
 	}
 	return wireChannel{}, false, true
+}
+
+// ServeInvite answers GET /api/invite/<token> before the login: whether
+// the link is a call, a valid link to a voice channel (the web app then
+// shows a call's join screen). Every other token gets the same answer, so
+// it tells no more than a redeem would.
+func (h *Hub) ServeInvite(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", "GET")
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	token := strings.TrimPrefix(r.URL.Path, "/api/invite/")
+	w.Header().Set("Cache-Control", "no-store")
+	agentJSON(w, http.StatusOK, map[string]bool{"call": h.inviteIsCall(token)})
+}
+
+// inviteIsCall: a valid link to a private channel that redeemInvite joins
+// as a voice channel (no text channel on it, not a category).
+func (h *Hub) inviteIsCall(token string) bool {
+	if h.voice == nil || token == "" {
+		return false
+	}
+	inv, err := h.store.InviteByHash(inviteHash(token), h.now())
+	if err != nil || !h.isPrivate(inv.Channel) {
+		return false
+	}
+	if _, ok := h.textOf(inv.Channel); ok {
+		return false
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return !slices.ContainsFunc(h.categories, func(c wireCategory) bool { return c.Mumble != 0 && c.Mumble == inv.Channel })
 }

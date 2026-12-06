@@ -306,6 +306,7 @@ func run() error {
 	mux.Handle("/api/upload", fileHandler)
 	mux.HandleFunc("/api/webhooks/", hub.ServeWebhook) // see sidecar/webhookpost.go
 	mux.HandleFunc("/api/agent/", hub.ServeAgent)      // see sidecar/agent.go
+	mux.HandleFunc("/api/invite/", hub.ServeInvite)    // see sidecar/invites.go
 	for _, path := range auth.Paths {
 		mux.Handle(path, accounts)
 	}
