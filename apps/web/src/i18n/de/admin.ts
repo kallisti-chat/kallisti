@@ -219,7 +219,7 @@ export default {
   "admin.addSpeakerOption": "Jemanden hinzufügen (registriert und online)…",
   "admin.nobodyCanSpeak": "Niemand kann sprechen. Du kannst registrierte Nutzer hinzufügen, die online sind.",
   "admin.readOnly": "Nur lesen",
-  "admin.readOnlyNote": "Nur Admins, Moderatoren und die Personen unten können schreiben. Alle anderen lesen.",
+  "admin.readOnlyNote": "Nur Admins, Moderatoren und die Personen unten können schreiben. Alle anderen lesen und können reagieren.",
   "admin.whoCanPost": "Wer sonst schreiben kann",
   "admin.addPoster": "Jemanden hinzufügen, der schreiben kann",
   "admin.nobodyCanPost": "Nur Admins und Moderatoren können schreiben. Du kannst registrierte Nutzer hinzufügen, die online sind.",

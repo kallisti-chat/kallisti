@@ -219,7 +219,7 @@ export default {
   "admin.addSpeakerOption": "追加 (登録済みでオンラインのユーザー)…",
   "admin.nobodyCanSpeak": "誰も発言できません。オンラインの登録ユーザーを追加できます。",
   "admin.readOnly": "読み取り専用",
-  "admin.readOnlyNote": "管理者、モデレーター、以下の人だけが投稿できます。それ以外の人は読むだけです。",
+  "admin.readOnlyNote": "管理者、モデレーター、以下の人だけが投稿できます。それ以外の人は読むことと、リアクションすることができます。",
   "admin.whoCanPost": "ほかに投稿できる人",
   "admin.addPoster": "投稿できる人を追加",
   "admin.nobodyCanPost": "管理者とモデレーターだけが投稿できます。オンラインの登録ユーザーを追加できます。",

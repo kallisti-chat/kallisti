@@ -41,10 +41,27 @@ func (h *Hub) usableEmoji(e string, add bool) (normal, why string) {
 	return normal, ""
 }
 
-// react adds or removes the user's reaction, as writing does: everyone in
-// text channels, in voice chats those who may write. Reactions belong to
-// user ids, so only registered users react (web guests have guest
-// accounts). All readers get the message's reactions.
+// noReactWithoutWrite refuses a reaction in a chat the user reads but may
+// not write in (and that is not a read-only text channel).
+const noReactWithoutWrite = "you may not write in this chat, so you cannot react here"
+
+// readOnlyText: the chat is a read-only text channel (see
+// Voice.SetReadOnlyChannel), or a thread in one.
+func (h *Hub) readOnlyText(c chat) bool {
+	c, ok := h.parentOf(c)
+	if !ok || c.direct || c.isVoice || h.voice == nil {
+		return false
+	}
+	mirror, ok := h.textMirror(c.id)
+	return ok && mirror != 0 && h.voice.ChannelReadOnly(mirror)
+}
+
+// react adds or removes the user's reaction. It needs reading the chat,
+// and writing as well: everyone in text channels, in voice chats those who
+// may write. Read-only text channels are the exception: all their readers
+// react, and only posting is for the few. Reactions belong to user ids, so
+// only registered users react (web guests have guest accounts). All
+// readers get the message's reactions.
 func (c *Conn) react(id mumble.Identity, req request) {
 	if !id.Registered {
 		c.sendError("join with an account (or a guest account) to react")
@@ -61,8 +78,12 @@ func (c *Conn) react(id mumble.Identity, req request) {
 		return
 	}
 	ch, ok := c.hub.chatOf(m.ChannelID)
-	if !ok || !c.hub.may(id, ch, true) {
+	if !ok || !c.hub.may(id, ch, false) {
 		c.sendError("unknown message") // as for messages that do not exist
+		return
+	}
+	if !c.hub.may(id, ch, true) && !c.hub.readOnlyText(ch) {
+		c.sendError(noReactWithoutWrite)
 		return
 	}
 	changed, err := c.hub.store.SetReaction(m.ID, normal, id.UserID, id.Name, req.On, c.hub.now())
