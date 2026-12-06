@@ -185,14 +185,8 @@ func (h *Hub) pruneInvites() {
 // of this Mumble channel (an invite to a private category opens it);
 // isCat: it is a category's.
 func (h *Hub) firstInCategory(id mumble.Identity, channel uint32) (c wireChannel, ok, isCat bool) {
-	h.mu.Lock()
-	i := slices.IndexFunc(h.categories, func(c wireCategory) bool { return c.Mumble != 0 && c.Mumble == channel })
-	var cat int64
-	if i >= 0 {
-		cat = h.categories[i].ID
-	}
-	h.mu.Unlock()
-	if i < 0 {
+	cat, isCat := h.categoryOfMumble(channel)
+	if !isCat {
 		return wireChannel{}, false, false
 	}
 	for _, c := range h.channelsFor(id) {
@@ -231,7 +225,17 @@ func (h *Hub) inviteIsCall(token string) bool {
 	if _, ok := h.textOf(inv.Channel); ok {
 		return false
 	}
+	_, isCat := h.categoryOfMumble(inv.Channel)
+	return !isCat
+}
+
+// categoryOfMumble is the category on a Mumble channel (false: none).
+func (h *Hub) categoryOfMumble(channel uint32) (int64, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return !slices.ContainsFunc(h.categories, func(c wireCategory) bool { return c.Mumble != 0 && c.Mumble == inv.Channel })
+	i := slices.IndexFunc(h.categories, func(c wireCategory) bool { return c.Mumble != 0 && c.Mumble == channel })
+	if i < 0 {
+		return 0, false
+	}
+	return h.categories[i].ID, true
 }
