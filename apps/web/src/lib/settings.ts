@@ -124,7 +124,7 @@ export const parseSettings = (raw: string | null): Settings => {
   const db = d.vadThresholdDb;
   const quality = (d.streamQuality ?? {}) as Record<string, unknown>;
   return {
-    mode: d.mode === "vad" || d.mode === "ptt" ? d.mode : DEFAULT_SETTINGS.mode,
+    mode: d.mode === "vad" || d.mode === "ptt" || d.mode === "open" ? d.mode : DEFAULT_SETTINGS.mode,
     pttKey: str(d.pttKey) ?? DEFAULT_SETTINGS.pttKey,
     vadThresholdDb:
       typeof db === "number" && db >= -120

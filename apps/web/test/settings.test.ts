@@ -8,6 +8,10 @@ describe("parseSettings", () => {
     expect(parseSettings("[1,2]")).toEqual(DEFAULT_SETTINGS);
   });
 
+  it("keeps an open microphone", () => {
+    expect(parseSettings(JSON.stringify({ mode: "open" })).mode).toBe("open");
+  });
+
   it("keeps valid values", () => {
     const stored = {
       mode: "ptt",

@@ -46,6 +46,11 @@ describe("shouldTransmit", () => {
     expect(shouldTransmit({ ...base, vadTalking: false })).toBe(false);
   });
 
+  it("sends all the time with an open microphone, but not muted", () => {
+    expect(shouldTransmit({ ...base, mode: "open", vadTalking: false })).toBe(true);
+    expect(shouldTransmit({ ...base, mode: "open", muted: true })).toBe(false);
+  });
+
   it("follows the key in push-to-talk mode", () => {
     expect(shouldTransmit({ ...base, mode: "ptt", pttDown: false })).toBe(false);
     expect(shouldTransmit({ ...base, mode: "ptt", vadTalking: false, pttDown: true })).toBe(true);

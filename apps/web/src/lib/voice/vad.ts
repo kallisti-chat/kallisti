@@ -28,11 +28,12 @@ export const vadStep = (
   return { talking: state.talking && silentMs < cfg.holdMs, silentMs };
 };
 
-export type TransmitMode = "vad" | "ptt";
+// open: all the time (a call; noise suppression still filters).
+export type TransmitMode = "vad" | "ptt" | "open";
 
 export const shouldTransmit = (s: {
   mode: TransmitMode;
   vadTalking: boolean;
   pttDown: boolean;
   muted: boolean;
-}): boolean => !s.muted && (s.mode === "vad" ? s.vadTalking : s.pttDown);
+}): boolean => !s.muted && (s.mode === "open" || (s.mode === "vad" ? s.vadTalking : s.pttDown));

@@ -152,6 +152,7 @@ export default {
 "settings.inputMode": "Modo de entrada",
   "settings.voiceActivity": "Actividad de voz",
   "settings.pushToTalk": "Pulsar para hablar",
+  "settings.continuous": "Continuo",
   "settings.pttKey": "Tecla de pulsar para hablar",
   "settings.pttRecording": "Pulsa una tecla… (Esc para cancelar)",
   "settings.pttHintDesktop": "También funciona en segundo plano. La tecla queda reservada para Kallisti mientras la app está abierta.",

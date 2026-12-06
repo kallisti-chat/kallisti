@@ -152,6 +152,7 @@ export default {
 "settings.inputMode": "入力モード",
   "settings.voiceActivity": "音声検出",
   "settings.pushToTalk": "プッシュトゥトーク",
+  "settings.continuous": "常時送信",
   "settings.pttKey": "プッシュトゥトークのキー",
   "settings.pttRecording": "キーを押してください… (Esc でキャンセル)",
   "settings.pttHintDesktop": "バックグラウンドでも動作します。アプリの実行中、このキーは Kallisti 専用になります。",

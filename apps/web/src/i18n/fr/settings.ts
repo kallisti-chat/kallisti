@@ -157,6 +157,7 @@ export default {
 "settings.inputMode": "Mode d'entrée",
   "settings.voiceActivity": "Détection de la voix",
   "settings.pushToTalk": "Appuyer pour parler",
+  "settings.continuous": "Continu",
   "settings.pttKey": "Touche Appuyer pour parler",
   "settings.pttRecording": "Appuie sur une touche… (Échap pour annuler)",
   "settings.pttHintDesktop": "Marche aussi en arrière-plan. La touche est réservée à Kallisti tant que l'appli tourne.",

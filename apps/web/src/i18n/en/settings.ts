@@ -158,6 +158,7 @@ export default {
   "settings.inputMode": "Input mode",
   "settings.voiceActivity": "Voice activity",
   "settings.pushToTalk": "Push to talk",
+  "settings.continuous": "Continuous",
   "settings.pttKey": "Push-to-talk key",
   "settings.pttRecording": "Press a key… (Esc to cancel)",
   "settings.pttHintDesktop": "Works in the background too. The key is reserved for Kallisti while the app runs.",

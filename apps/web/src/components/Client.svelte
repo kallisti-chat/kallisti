@@ -364,7 +364,12 @@
   const lobby = $derived(isLobby(server));
   const voiceOn = $derived(inVoice(server));
   const prefs = $derived(settings.value);
-  $effect(() => capture?.setMode(prefs.mode));
+  // Joined from a room link (see enterRoom): the microphone sends all the
+  // time in that call (a quiet voice is not cut off), until the user picks
+  // a mode in the settings.
+  let openMicIn = $state<number | null>(null);
+  const micMode = $derived(voiceOn && channelId === openMicIn ? "open" : prefs.mode);
+  $effect(() => capture?.setMode(micMode));
   // A rebound key never sends the keyup of the old one.
   $effect(() => {
     void prefs.pttKey;
@@ -914,6 +919,7 @@
   let cameraFor = $state<number | null>(null);
   const enterRoom = (id: number, choice: RoomChoice) => {
     updateSelf({ selfMute: !choice.mic, selfDeaf: false });
+    openMicIn = id;
     join(id);
     if (!choice.camera) return;
     cameraFor = id;
@@ -2362,14 +2368,17 @@
 
 {#if showSettings}
   <SettingsDialog
-    settings={prefs}
+    settings={{ ...prefs, mode: micMode }}
     voiceError={capture ? null : noVoice}
     level={capture?.level ?? -100}
     deviceLabel={capture?.deviceLabel ?? ""}
     fellBack={capture?.fellBack ?? false}
     noiseError={capture?.noiseError ?? null}
     noiseRunning={capture?.running ?? null}
-    onChange={settings.update}
+    onChange={(patch) => {
+      if (patch.mode) openMicIn = null;
+      settings.update(patch);
+    }}
     onEcho={setEchoTest}
     qualityLimits={text.qualityLimits}
     {account}

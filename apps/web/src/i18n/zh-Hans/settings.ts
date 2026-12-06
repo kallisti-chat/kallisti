@@ -152,6 +152,7 @@ export default {
 "settings.inputMode": "输入模式",
   "settings.voiceActivity": "语音激活",
   "settings.pushToTalk": "按键说话",
+  "settings.continuous": "持续发送",
   "settings.pttKey": "按键说话快捷键",
   "settings.pttRecording": "请按一个键…（按 Esc 取消）",
   "settings.pttHintDesktop": "在后台也能使用。应用运行期间，该键为 Kallisti 专用。",
