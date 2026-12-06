@@ -1121,8 +1121,8 @@ func (h *Hub) storeMumble(from mumble.Identity, where chat, text string, images 
 		}
 		n, last = n+1, m.ID
 		h.sendTo(where, map[string]any{"type": "message", "message": h.toWire(m)})
-		h.readOwn(from, m, nil)
 		h.pushFor(where, m)
+		h.readOwn(from, m, nil)
 	}
 	// Only registered users' images are kept (with their upload quota):
 	// guests can use any name. Mumble clients see them live anyway.
@@ -1336,7 +1336,6 @@ func (h *Hub) deliver(from mumble.Identity, ch chat, m store.Message, by *Conn, 
 			conn.sendRaw(evb)
 		}
 	}
-	h.readOwn(from, m, by)
 	if ch.direct {
 		h.relayDirect(from, ch, m)
 	}
@@ -1349,6 +1348,7 @@ func (h *Hub) deliver(from mumble.Identity, ch chat, m store.Message, by *Conn, 
 	} else if mirror := h.mirrorOf(ch.id); mirror != 0 && h.voice != nil {
 		h.voice.SendChannelText(from.Session, mirror, h.mumbleLive(m))
 	}
+	h.readOwn(from, m, by) // last: a write, and nobody waits for it
 }
 
 // mumbleLive is a new message for Mumble users: a webhook's comes from the
