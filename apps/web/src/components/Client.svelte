@@ -161,8 +161,9 @@
   import { IS_MAC, navAction, stepPlace } from "../lib/switcher";
   import { mirrorIds, withoutMirrors } from "../lib/mirrors";
   import { railBadge, tabTitle, type RailBadge } from "../lib/title";
-  import { inviteTarget, messageLink, parseMessageLink, plainLink, type ChannelLink } from "../lib/messageLink";
+  import { inviteTarget, messageLink, parseMessageLink, plainLink, voiceLink, type ChannelLink } from "../lib/messageLink";
   import { viewPath } from "../lib/address";
+  import type { RoomChoice } from "../lib/room";
   import { registrationLink } from "../lib/registration";
   import { recoveryLink } from "../lib/recovery";
   import { inviteLink, inviteOf, invitePlace, parseInviteLink } from "../lib/invites";
@@ -199,6 +200,7 @@
     link = null,
     onLinkUsed,
     address = null,
+    room = null,
     goTo = null,
     onAddress,
     friends,
@@ -259,6 +261,9 @@
     // address of what this client shows (push: the user moved there).
     address?: string | null;
     goTo?: { url: string } | null;
+    // Joined from a room link's screen (see lib/room): its voice channel
+    // without a question, the microphone and camera as chosen there.
+    room?: RoomChoice | null;
     onAddress?: (path: string, push: boolean) => void;
     // My friends list (see lib/friends): this server's users in it, all of
     // them with where they are (on top of the member list), a direct chat
@@ -890,14 +895,37 @@
   let joinAsk = $state<number | null>(null);
   const callNow = $derived((voiceOn && !(lobby && channelId === 0)) || remoteVoice ? "here" : elsewhere ? "device" : "none");
   const askJoin = (id: number) => {
+    const choice = roomPending; // for the first link only
+    roomPending = null;
     if (!server.channels[id]) {
       flash(t("client.channelUnavailable"));
       return false;
     }
     if (voiceOn && id === channelId) show({ kind: "voice" });
+    else if (choice) enterRoom(id, choice);
     else joinAsk = id;
     return true;
   };
+  // A room link's choice (see room): the microphone first (no moment with
+  // an unwanted live one), the camera once we are in the channel.
+  let roomPending = untrack(() => room);
+  let cameraFor = $state<number | null>(null);
+  const enterRoom = (id: number, choice: RoomChoice) => {
+    updateSelf({ selfMute: !choice.mic, selfDeaf: false });
+    join(id);
+    if (!choice.camera) return;
+    cameraFor = id;
+    setTimeout(() => cameraFor === id && (cameraFor = null), 3 * REJOIN_MS); // refused: no camera later
+  };
+  $effect(() => {
+    if (cameraFor !== null && voiceOn && channelId === cameraFor && streamClient)
+      untrack(() => {
+        cameraFor = null;
+        if (!streamClient.sharing.camera) void streamClient.startSharing("camera");
+      });
+  });
+  // "Copy call link": the voice channel's own link opens its join screen.
+  const copyRoomLink = (id: number) => void copy(Promise.resolve(voiceLink(site, id)), t("client.linkCopied"));
   // "Copy link": a plain link. "Copy invite link" (who manages a private
   // channel or category): a one-use invite, valid a week (no clipboard: no
   // invite made).
@@ -995,6 +1023,7 @@
     connection.onTextEvent((ev) => {
       if (ev.type !== "invite-joined") return;
       const place = invitePlace(ev);
+      if (place.kind !== "voice") roomPending = null; // a room is a voice channel
       if (place.kind === "text") show(place);
       else if (place.kind === "category") flash(t("client.categoryJoined"));
       else askJoin(place.id);
@@ -1957,6 +1986,7 @@
     canMembers={m.canMembers}
     canViewMembers={m.canViewMembers}
     onCopyLink={m.kind === "category" ? undefined : () => copyLink(m.kind, m.id)}
+    onCopyRoomLink={m.kind === "voice" ? () => copyRoomLink(m.id) : undefined}
     onCopyInvite={inviteFor(m.kind, m.id) === null ? undefined : () => copyInvite(inviteFor(m.kind, m.id)!)}
     onViewMembers={() => channels.startViewMembers(m.kind, m.id)}
     canModerators={m.canModerators}

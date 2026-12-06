@@ -158,4 +158,11 @@ export default {
   "login.inviteEndsMinutes": { one: "läuft in {count} Minute ab", other: "läuft in {count} Minuten ab" },
   "login.inviteEndsHours": { one: "läuft in {count} Stunde ab", other: "läuft in {count} Stunden ab" },
   "login.inviteEndsDays": { one: "läuft in {count} Tag ab", other: "läuft in {count} Tagen ab" },
+  "login.roomTitle": "Dem Anruf beitreten",
+  "login.roomCamera": "Kamera",
+  "login.roomMic": "Mikrofon",
+  "login.roomNoCamera": "Keine Kamera gefunden oder kein Zugriff. Du kannst ohne Kamera beitreten.",
+  "login.roomGuestsOff": "Dieser Server nimmt keine Gäste auf. Melde dich an, um dem Anruf beizutreten.",
+  "login.roomLogIn": "Stattdessen anmelden",
+  "login.roomOpenApp": "Öffnen, ohne beizutreten",
 } satisfies Translation<typeof en>;

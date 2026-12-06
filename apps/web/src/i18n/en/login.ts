@@ -174,4 +174,11 @@ export default {
   "login.inviteEndsMinutes": { one: "ends in {count} minute", other: "ends in {count} minutes" },
   "login.inviteEndsHours": { one: "ends in {count} hour", other: "ends in {count} hours" },
   "login.inviteEndsDays": { one: "ends in {count} day", other: "ends in {count} days" },
+  "login.roomTitle": "Join the call",
+  "login.roomCamera": "Camera",
+  "login.roomMic": "Microphone",
+  "login.roomNoCamera": "No camera found, or no access to it. You can join without it.",
+  "login.roomGuestsOff": "This server takes no guests. Log in to join the call.",
+  "login.roomLogIn": "Log in instead",
+  "login.roomOpenApp": "Open without joining",
 } as const satisfies Messages;

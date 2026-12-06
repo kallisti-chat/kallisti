@@ -134,4 +134,5 @@ export default {
   "sidebar.joinHint": "参加",
   "sidebar.nothingFound": "見つかりませんでした。",
   "sidebar.switcherKeys": "↑↓ で選択、Enter で移動、Esc で閉じる。{mod}+/ ですべてのショートカットを表示。",
+  "sidebar.copyRoomLink": "通話リンクをコピー",
 } satisfies Translation<typeof en>;

@@ -134,4 +134,5 @@ export default {
   "sidebar.joinHint": "加入",
   "sidebar.nothingFound": "未找到任何内容。",
   "sidebar.switcherKeys": "↑↓ 选择，Enter 前往，Esc 关闭。{mod}+/ 查看所有快捷键。",
+  "sidebar.copyRoomLink": "复制通话链接",
 } satisfies Translation<typeof en>;

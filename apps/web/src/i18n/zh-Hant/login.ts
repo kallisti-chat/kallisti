@@ -157,4 +157,11 @@ export default {
   "login.inviteEndsMinutes": { other: "{count} 分鐘後到期" },
   "login.inviteEndsHours": { other: "{count} 小時後到期" },
   "login.inviteEndsDays": { other: "{count} 天後到期" },
+  "login.roomTitle": "加入通話",
+  "login.roomCamera": "攝影機",
+  "login.roomMic": "麥克風",
+  "login.roomNoCamera": "找不到攝影機或無法存取。你可以不用攝影機加入。",
+  "login.roomGuestsOff": "此伺服器不接受訪客。請登入後加入通話。",
+  "login.roomLogIn": "改為登入",
+  "login.roomOpenApp": "開啟但不加入",
 } satisfies Translation<typeof en>;

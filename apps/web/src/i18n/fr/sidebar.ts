@@ -138,4 +138,5 @@ export default {
   "sidebar.joinHint": "rejoindre",
   "sidebar.nothingFound": "Aucun résultat.",
   "sidebar.switcherKeys": "↑↓ pour choisir, Entrée pour y aller, Échap pour fermer. {mod}+/ pour tous les raccourcis.",
+  "sidebar.copyRoomLink": "Copier le lien d'appel",
 } satisfies Translation<typeof en>;

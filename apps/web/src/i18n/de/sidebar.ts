@@ -134,4 +134,5 @@ export default {
   "sidebar.joinHint": "beitreten",
   "sidebar.nothingFound": "Nichts gefunden.",
   "sidebar.switcherKeys": "↑↓ zum Auswählen, Enter zum Öffnen, Esc zum Schließen. {mod}+/ für alle Tastenkürzel.",
+  "sidebar.copyRoomLink": "Anruf-Link kopieren",
 } satisfies Translation<typeof en>;

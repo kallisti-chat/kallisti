@@ -17,6 +17,7 @@
     canMembers = false,
     canViewMembers = false,
     onCopyLink,
+    onCopyRoomLink,
     onCopyInvite,
     canModerators = false,
     canCreateSub = false,
@@ -55,6 +56,8 @@
     // A link to the channel (a one-use invite to a private one, for who
     // manages it).
     onCopyLink?: () => void;
+    // A voice channel's link for video calls (see lib/room).
+    onCopyRoomLink?: () => void;
     // A one-use invite link (a private channel or category, for who
     // manages it).
     onCopyInvite?: () => void;
@@ -119,6 +122,7 @@
 <ContextMenu {x} {y} label={t("sidebar.actionsFor", { name })} {onClose}>
   {#if (onCopyLink || onCopyInvite) && !direct && !thread}
     {#if onCopyLink}<button onclick={act(onCopyLink)}>{t("sidebar.copyLink")}</button>{/if}
+    {#if onCopyRoomLink}<button onclick={act(onCopyRoomLink)}>{t("sidebar.copyRoomLink")}</button>{/if}
     {#if onCopyInvite}
       <button onclick={act(onCopyInvite)}>{t("sidebar.copyInvite")}<span class="sub">{t("sidebar.inviteValidity")}</span></button>
     {/if}
