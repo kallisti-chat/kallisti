@@ -162,6 +162,7 @@
   import { mirrorIds, withoutMirrors } from "../lib/mirrors";
   import { railBadge, tabTitle, type RailBadge } from "../lib/title";
   import { inviteTarget, messageLink, parseMessageLink, plainLink, type ChannelLink } from "../lib/messageLink";
+  import { viewPath } from "../lib/address";
   import { registrationLink } from "../lib/registration";
   import { recoveryLink } from "../lib/recovery";
   import { inviteLink, inviteOf, invitePlace, parseInviteLink } from "../lib/invites";
@@ -197,6 +198,9 @@
     onBadge,
     link = null,
     onLinkUsed,
+    address = null,
+    goTo = null,
+    onAddress,
     friends,
     onInvite,
     onServerLink,
@@ -250,6 +254,12 @@
     // message opens; onLinkUsed once done.
     link?: string | null;
     onLinkUsed?: () => void;
+    // The page's address for this server at load (read once: a link to
+    // open, see lib/address), one to follow (Back and Forward), and the
+    // address of what this client shows (push: the user moved there).
+    address?: string | null;
+    goTo?: { url: string } | null;
+    onAddress?: (path: string, push: boolean) => void;
     // My friends list (see lib/friends): this server's users in it, all of
     // them with where they are (on top of the member list), a direct chat
     // on another server of the rail (canMessage: one with a login here).
@@ -619,7 +629,8 @@
   // this client reports its own place right away). A message or invite
   // link in the address wins over the view and thread (see linked, invited).
   const back = untrack(() => resume);
-  const linkOpens = untrack(() => !!parseMessageLink(location.href, site) || !!parseInviteLink(location.href, site));
+  const opened = untrack(() => address);
+  const linkOpens = untrack(() => !!opened && (!!parseMessageLink(opened, site) || !!parseInviteLink(opened, site)));
   let view = $state<View>((!linkOpens && back?.view) || { kind: "voice" });
   let navigated = back !== null && !linkOpens;
   // Until the server confirms the restored mute (see below), the place
@@ -732,11 +743,21 @@
       playSound(sound, prefs.outputDeviceId, prefs.soundVolume);
     });
   });
+  // The user moved (see the address below); automatic changes replace the
+  // page's address.
+  // Set for this flush only: a move to the view already shown changes no
+  // address and must not leave it set for a later automatic change.
+  let userMove = false;
+  const moved = () => {
+    userMove = true;
+    queueMicrotask(() => (userMove = false));
+  };
   const show = (next: View) => {
     jumpTarget = null; // a search result sets it again after this
     navigated = true;
     view = next;
     panel = "chat";
+    moved();
   };
   const dm = $derived(view.kind === "dm" ? view : null);
 
@@ -910,6 +931,7 @@
     const id = reopen;
     reopen = null;
     untrack(() => openChat(id));
+    userMove = false;
   });
   // Mutes end on their own: checked every half minute.
   let muteNow = $state(Date.now());
@@ -936,20 +958,19 @@
     else if (pushSync && browserPushSupport() === "ok") pushSync(pushPrefs);
   });
   // Opened with a message link: there once the channels are known.
-  let linked = untrack(() => parseMessageLink(location.href, site));
+  let linked = $state(untrack(() => (opened ? parseMessageLink(opened, site) : null)));
   $effect(() => {
     if (!linked || !text.available) return;
-    history.replaceState(history.state, "", "/");
     untrack(() => openMessage(linked));
     linked = null;
+    userMove = false; // where the page opened, not a move
   });
   // Opened with an invite link (see lib/invites): redeemed once the
   // channels are known; the server says what to open.
-  let invited = untrack(() => parseInviteLink(location.href, site));
+  let invited = $state(untrack(() => (opened ? parseInviteLink(opened, site) : null)));
   $effect(() => {
     const token = invited;
     if (!token || !text.available) return;
-    history.replaceState(history.state, "", "/");
     untrack(() => connection.manage({ redeemInvite: token }));
     invited = null;
   });
@@ -981,14 +1002,14 @@
   );
   $effect(() => {
     const first = text.channels[0];
-    if (first && !navigated && view.kind === "voice") view = { kind: "text", id: first.id };
+    if (first && !navigated && view.kind === "voice") (userMove = false), (view = { kind: "text", id: first.id });
   });
   // Voice moved to another device: its chat is not ours any more.
   $effect(() => {
     if (!textOnly) return;
     untrack(() => {
       const first = text.channels[0];
-      if (view.kind === "voice" && first) show({ kind: "text", id: first.id });
+      if (view.kind === "voice" && first) show({ kind: "text", id: first.id }), (userMove = false);
     });
   });
   // The open channel was removed: to the first text channel, or the voice
@@ -996,6 +1017,7 @@
   $effect(() => {
     if (view.kind !== "text" || !text.available || textChannel) return;
     const first = text.channels[0];
+    userMove = false;
     view = first ? { kind: "text", id: first.id } : { kind: "voice" };
   });
   // Muted text channels show no unread marker (mentions still count).
@@ -1511,10 +1533,30 @@
     threadId = t.id;
     threadJump = jump ?? null;
     panel = "chat";
+    moved();
   };
   // Gone, or its channel is not open: closed.
   $effect(() => {
     if (threadId !== null && (!thread || thread.channel !== textId)) threadId = null;
+  });
+  // The address of what we show (see lib/address), once a link it opened
+  // with is used. Back and Forward: there again (a chat, or the voice view).
+  const viewAddress = $derived(viewPath(view, threadId));
+  $effect(() => {
+    const path = viewAddress;
+    if (linked || invited) return;
+    untrack(() => onAddress?.(path, userMove));
+    userMove = false;
+  });
+  $effect(() => {
+    const to = goTo?.url;
+    if (!to) return;
+    untrack(() => {
+      threadId = null; // a thread's address opens it again
+      const link = parseMessageLink(to, site);
+      if (link) openMessage(link);
+      else if (new URL(to, site).pathname === "/") show({ kind: "voice" });
+    });
   });
   // One asked for by id (see openChat) opens when it comes (or the server
   // says it is not there).
@@ -2469,7 +2511,7 @@
       linkTo={(id) => messageLink(site, th.id, id)}
       typing={typingText(typingThread)}
       onTyping={typingTo(th.id)}
-      onClose={() => (threadId = null)}
+      onClose={() => ((threadId = null), moved())}
     >
       {#snippet intro()}
         <div class="thread-intro">
