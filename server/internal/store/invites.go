@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -85,7 +86,17 @@ func (s *Store) Invites(channel uint32, now time.Time) ([]Invite, error) {
 
 // InviteByHash is a valid invite (ErrNotFound: unknown, expired or used up).
 func (s *Store) InviteByHash(hash string, now time.Time) (Invite, error) {
-	i, err := scanInvite(s.db.QueryRow(inviteSelect+`WHERE token_hash = ? AND `+validInvite, hash, now.UnixMilli()))
+	return foundInvite(s.db.QueryRow(inviteSelect+`WHERE token_hash = ? AND `+validInvite, hash, now.UnixMilli()))
+}
+
+// PeekInvite is InviteByHash on the read pool: a look before a login,
+// which uses nothing.
+func (s *Store) PeekInvite(ctx context.Context, hash string, now time.Time) (Invite, error) {
+	return foundInvite(s.rdb.QueryRowContext(ctx, inviteSelect+`WHERE token_hash = ? AND `+validInvite, hash, now.UnixMilli()))
+}
+
+func foundInvite(row *sql.Row) (Invite, error) {
+	i, err := scanInvite(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Invite{}, ErrNotFound
 	}

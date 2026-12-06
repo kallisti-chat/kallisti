@@ -1,12 +1,14 @@
 package sidecar
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"log/slog"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -21,6 +23,9 @@ import (
 // so the request rate limit is all the defence needed); the store keeps
 // only its hash.
 // Every bad link gets the same answer, which names no channel.
+
+// The form of every token (24 random bytes, base64url; see create-invite).
+var inviteToken = regexp.MustCompile(`^[A-Za-z0-9_-]{32}$`)
 
 const (
 	errInvite      = "This invite is not valid any more"
@@ -199,8 +204,9 @@ func (h *Hub) firstInCategory(id mumble.Identity, channel uint32) (c wireChannel
 
 // ServeInvite answers GET /api/invite/<token> before the login: whether
 // the link is a call, a valid link to a voice channel (the web app then
-// shows a call's join screen). Every other token gets the same answer, so
-// it tells no more than a redeem would.
+// shows a call's join screen). So the bearer learns, without using it up,
+// whether the link still works: intended (they hold the token). Every
+// other token (bad, used up, a text channel's) gets the same answer.
 func (h *Hub) ServeInvite(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		w.Header().Set("Allow", "GET")
@@ -209,16 +215,16 @@ func (h *Hub) ServeInvite(w http.ResponseWriter, r *http.Request) {
 	}
 	token := strings.TrimPrefix(r.URL.Path, "/api/invite/")
 	w.Header().Set("Cache-Control", "no-store")
-	agentJSON(w, http.StatusOK, map[string]bool{"call": h.inviteIsCall(token)})
+	agentJSON(w, http.StatusOK, map[string]bool{"call": h.inviteIsCall(r.Context(), token)})
 }
 
 // inviteIsCall: a valid link to a private channel that redeemInvite joins
 // as a voice channel (no text channel on it, not a category).
-func (h *Hub) inviteIsCall(token string) bool {
-	if h.voice == nil || token == "" {
-		return false
+func (h *Hub) inviteIsCall(ctx context.Context, token string) bool {
+	if h.voice == nil || !inviteToken.MatchString(token) {
+		return false // no database look for what no link can be
 	}
-	inv, err := h.store.InviteByHash(inviteHash(token), h.now())
+	inv, err := h.store.PeekInvite(ctx, inviteHash(token), h.now())
 	if err != nil || !h.isPrivate(inv.Channel) {
 		return false
 	}

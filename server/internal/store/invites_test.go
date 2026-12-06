@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -35,6 +36,13 @@ func TestInvites(t *testing.T) {
 	}
 	if _, err := s.InviteByHash("h1", t0); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("used up: %v", err)
+	}
+	// The look on the read pool (no use counted) sees the same.
+	if got, err := s.PeekInvite(context.Background(), "h2", t0); err != nil || got.ID != forever.ID {
+		t.Fatalf("peek %+v %v", got, err)
+	}
+	if _, err := s.PeekInvite(context.Background(), "h1", t0); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("peek used up: %v", err)
 	}
 	// Expired.
 	exp, _ := s.AddInvite("h4", Invite{Channel: 7, CreatedAt: t0, ExpiresAt: day})
