@@ -2021,7 +2021,7 @@
     canMembers={m.canMembers}
     canViewMembers={m.canViewMembers}
     onCopyLink={m.kind === "category" ? undefined : () => copyLink(m.kind, m.id)}
-    onCopyRoomLink={m.kind === "voice" ? () => copyRoomLink(m.id) : undefined}
+    onCopyRoomLink={m.kind === "voice" && !(m.id in text.private) ? () => copyRoomLink(m.id) : undefined}
     onCopyInvite={inviteFor(m.kind, m.id) === null ? undefined : () => copyInvite(inviteFor(m.kind, m.id)!)}
     onViewMembers={() => channels.startViewMembers(m.kind, m.id)}
     canModerators={m.canModerators}
