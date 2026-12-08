@@ -399,6 +399,15 @@
           />
           {t("settings.pushToTalk")}
         </label>
+        <label class="radio">
+          <input
+            type="radio"
+            name="mode"
+            checked={settings.mode === "open"}
+            onchange={() => onChange({ mode: "open" })}
+          />
+          {t("settings.continuous")}
+        </label>
       </fieldset>
       <!-- The microphone opens only for the test (or in voice): the meter
            sits next to the button that starts it, the threshold right under. -->

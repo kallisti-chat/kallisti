@@ -150,6 +150,7 @@ export default {
   "media.cannotEncode": "Dieser Browser kann kein Video zum Streamen kodieren.",
   "media.call": "Anruf",
   "media.showCamera": "Kamera zeigen",
+  "media.turnPicture": "Bild drehen",
   "media.micOff": "Mikrofon aus",
   "media.micOn": "Mikrofon einschalten",
   "media.micOffAction": "Mikrofon ausschalten",

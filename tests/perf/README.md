@@ -192,3 +192,33 @@ queue, frames captured but not encoded, sends while the socket held over
 
 The last 2 s of sent pictures are left out of lost, undrawn, waits and
 latency (still on the way).
+
+# Perf: call delays
+
+Also manual. It measures how far a video call's voice and picture are
+behind (DEVLOG "Video call quality"). `call.sh` starts a fresh built-in
+server and `call.mjs` two headless Chromiums with fake devices. The
+sender opens the room link of "General" with camera and microphone from
+files that flash white and beep (1 kHz) for 0.1 s at the start of every
+`PERIOD` (2 s); the receiver joins with both off. The sender notes when
+its camera and microphone give a flash or a beep (on copies of the
+tracks), the receiver when a camera picture with the flash is drawn and
+when the beep reaches the speakers (a ScriptProcessor beside the audio
+destination). All times are wall-clock times on one machine.
+
+Output, from the first beep and flash on (`DURATION` s, default 40):
+the voice delay (mouth to ear), the picture delay (glass to glass), and
+picture minus voice (a flash against the beep captured nearest to it;
+positive: the picture is late), each count, median and p95.
+
+`NETEM` adds `tc netem` to everything the server sends on `lo` (needs
+root or `CAP_NET_ADMIN`), for example `delay 40ms 30ms` or
+`delay 40ms 30ms loss 1%`. The run uses ffmpeg and tc; the simplest is
+the container (on a Linux host with the `sch_netem` module):
+
+```sh
+pnpm --filter @kallisti/web build
+podman build -t kallisti-perf-call -f tests/perf/Containerfile.call tests/perf
+podman run --rm --cap-add NET_ADMIN -v kallisti-perf-go:/root/go -v "$PWD":/src -w /src \
+  -e NETEM="delay 40ms 30ms" kallisti-perf-call tests/perf/call.sh jitter
+```

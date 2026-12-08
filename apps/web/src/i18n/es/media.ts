@@ -150,6 +150,7 @@ export default {
   "media.cannotEncode": "Este navegador no puede codificar vídeo para transmitir.",
   "media.call": "Llamada",
   "media.showCamera": "Mostrar cámara",
+  "media.turnPicture": "Girar la imagen",
   "media.micOff": "Micrófono apagado",
   "media.micOn": "Activar micrófono",
   "media.micOffAction": "Desactivar micrófono",

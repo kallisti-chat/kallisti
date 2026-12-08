@@ -331,10 +331,10 @@
   });
   // Why there is no capture: the browser lacks something.
   const noVoice = $derived(unsupportedVoiceMessage(missingVoiceApis()));
-  // The server does not echo our own voice: add ourselves while sending.
+  // The server does not echo our own voice: add ourselves while speaking.
   const speaking = $derived.by(() => {
     const others = connection.playback?.speaking ?? [];
-    return new Set(capture?.transmitting && me ? [...others, me.session] : others);
+    return new Set(capture?.speaking && me ? [...others, me.session] : others);
   });
 
   $effect(() => connection.playback?.setDeaf(me?.selfDeaf ?? false));
@@ -364,7 +364,18 @@
   const lobby = $derived(isLobby(server));
   const voiceOn = $derived(inVoice(server));
   const prefs = $derived(settings.value);
-  $effect(() => capture?.setMode(prefs.mode));
+  // Joined from a room link (see enterRoom): the microphone sends all the
+  // time in that call (a quiet voice is not cut off), until the user picks
+  // a mode in the settings or leaves that call.
+  let openMicIn = $state<number | null>(null);
+  let openMicJoined = false;
+  const micMode = $derived(voiceOn && channelId === openMicIn ? "open" : prefs.mode);
+  $effect(() => capture?.setMode(micMode));
+  $effect(() => {
+    if (openMicIn === null) return;
+    if (voiceOn && channelId === openMicIn) openMicJoined = true;
+    else if (openMicJoined) [openMicIn, openMicJoined] = [null, false];
+  });
   // A rebound key never sends the keyup of the old one.
   $effect(() => {
     void prefs.pttKey;
@@ -414,7 +425,7 @@
   // Desktop app: the push-to-talk key works in the background too.
   // Own deriveds: `prefs` is a new object on every settings change, and
   // only the mode or the key may re-register the shortcut.
-  const pttOn = $derived(prefs.mode === "ptt");
+  const pttOn = $derived(micMode === "ptt");
   const pttKey = $derived(prefs.pttKey);
   $effect(() => {
     if (!isDesktop() || !pttOn || !capture || !pttHere) return;
@@ -439,7 +450,7 @@
       panel = "chat";
       return;
     }
-    if (prefs.mode !== "ptt" || !pttHere) return;
+    if (micMode !== "ptt" || !pttHere) return;
     const ev = { code: e.code, repeat: e.repeat, editable: isEditable(e.target) };
     if (pttBlocksDefault(ev, prefs.pttKey)) e.preventDefault();
     const action = pttAction(e.type as "keydown" | "keyup", ev, prefs.pttKey);
@@ -508,7 +519,7 @@
     onMenu: phone ? () => (panel = "channels") : undefined,
     // Phones have no PTT key: a hold button instead.
     onHoldTalk:
-      phone && prefs.mode === "ptt" && voiceOn
+      phone && micMode === "ptt" && voiceOn
         ? (down: boolean) => capture?.setPttDown(down)
         : phone && prefs.mode === "ptt" && remoteVoice
           ? remoteVoice.ptt
@@ -914,6 +925,7 @@
   let cameraFor = $state<number | null>(null);
   const enterRoom = (id: number, choice: RoomChoice) => {
     updateSelf({ selfMute: !choice.mic, selfDeaf: false });
+    openMicIn = id;
     join(id);
     if (!choice.camera) return;
     cameraFor = id;
@@ -2362,14 +2374,17 @@
 
 {#if showSettings}
   <SettingsDialog
-    settings={prefs}
+    settings={{ ...prefs, mode: micMode }}
     voiceError={capture ? null : noVoice}
     level={capture?.level ?? -100}
     deviceLabel={capture?.deviceLabel ?? ""}
     fellBack={capture?.fellBack ?? false}
     noiseError={capture?.noiseError ?? null}
     noiseRunning={capture?.running ?? null}
-    onChange={settings.update}
+    onChange={(patch) => {
+      if (patch.mode) openMicIn = null;
+      settings.update(patch);
+    }}
     onEcho={setEchoTest}
     qualityLimits={text.qualityLimits}
     {account}

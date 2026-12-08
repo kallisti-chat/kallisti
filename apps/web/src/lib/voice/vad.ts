@@ -28,11 +28,17 @@ export const vadStep = (
   return { talking: state.talking && silentMs < cfg.holdMs, silentMs };
 };
 
-export type TransmitMode = "vad" | "ptt";
+// open: all the time (a call; noise suppression still filters).
+export type TransmitMode = "vad" | "ptt" | "open";
 
 export const shouldTransmit = (s: {
   mode: TransmitMode;
   vadTalking: boolean;
   pttDown: boolean;
   muted: boolean;
-}): boolean => !s.muted && (s.mode === "vad" ? s.vadTalking : s.pttDown);
+}): boolean => !s.muted && (s.mode === "open" || (s.mode === "vad" ? s.vadTalking : s.pttDown));
+
+// Our ring while we send: an open microphone sends all the time, so there
+// the voice activity says when we really speak.
+export const speakingNow = (s: { mode: TransmitMode; transmitting: boolean; vadTalking: boolean }): boolean =>
+  s.transmitting && (s.mode !== "open" || s.vadTalking);

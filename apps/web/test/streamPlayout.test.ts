@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { MAX_LEAD, MIN_LEAD, createPlayout, lastDue } from "../src/lib/stream/playout";
+import { CALL, MAX_LEAD, MIN_LEAD, createPlayout, lastDue, playoutFor } from "../src/lib/stream/playout";
+import { streamId } from "../src/lib/stream/protocol";
 
 const s = (seconds: number) => seconds * 1e6; // stream timestamps are microseconds
 
@@ -135,6 +136,34 @@ describe("createPlayout", () => {
     p.reset();
     expect(p.lead()).toBe(MIN_LEAD);
     expect(p.at(s(9), 20)).toBeCloseTo(20 + MIN_LEAD);
+  });
+});
+
+describe("call playout", () => {
+  it("plays a camera a little after it came: its voice comes through Mumble", () => {
+    expect(playoutFor(streamId(5, true))).toBe(CALL);
+    expect(playoutFor(streamId(5, false))).not.toBe(CALL);
+    const p = createPlayout(CALL);
+    expect(p.at(s(1), 10)).toBeCloseTo(10 + CALL.minLead);
+    expect(CALL.minLead).toBeLessThanOrEqual(0.15);
+  });
+
+  it("raises the lead in small steps, up to a small most", () => {
+    const p = createPlayout(CALL);
+    p.at(s(1), 10);
+    p.at(s(1.1), 10.3); // due at 10.22, 0.08 s late
+    expect(p.lead()).toBeCloseTo(CALL.minLead + 0.1);
+    p.at(s(2), 13); // far late: capped
+    expect(p.lead()).toBe(CALL.maxLead);
+    expect(CALL.maxLead).toBeLessThanOrEqual(0.5);
+  });
+
+  it("comes back down within seconds after a spike", () => {
+    const p = createPlayout(CALL);
+    p.at(s(0), 0);
+    p.at(s(0.1), 0.4); // late: raised
+    for (let t = 0.5; t < 30; t += 0.05) p.at(s(t), t); // calm again, as fast as the first
+    expect(p.lead()).toBeCloseTo(CALL.minLead);
   });
 });
 

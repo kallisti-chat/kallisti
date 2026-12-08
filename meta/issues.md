@@ -33,6 +33,7 @@
 - [ ] [Translate messages on the device](issues/message-translation.md) (phase 1 merged 2026-11-06)
 - [ ] [Push for channels set to "All messages"](issues/push-for-all-messages.md)
 - [ ] [Video call rooms](issues/video-call-rooms.md)
+  - [ ] [Video call quality](issues/video-call-quality.md)
 - [ ] [Stateful URLs](issues/stateful-urls.md)
 
 - [ ] [Code audit follow-ups](issues/code-audit-followups.md)

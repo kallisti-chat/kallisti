@@ -2,6 +2,7 @@
   import Avatar from "./Avatar.svelte";
   import Icon from "./Icon.svelte";
   import { roomColumns, type RoomTile } from "../lib/stream/roomGrid";
+  import { nextTurn } from "../lib/stream/orientation";
   import { t } from "../lib/i18n.svelte";
 
   // The call in our voice channel (see lib/stream/roomGrid): a tile per
@@ -37,6 +38,8 @@
   } = $props();
 
   let width = $state(0);
+  // Turned by us (see orientation), by camera; for this view only.
+  let turns = $state<Record<number, number>>({});
   const cols = $derived(roomColumns(tiles.length, width < 600));
 
   const canvasOf = (canvas: HTMLCanvasElement, id: number) => {
@@ -54,7 +57,11 @@
     {#each tiles as tile (tile.session)}
       <div class="tile" class:speaking={speaking.has(tile.session)}>
         {#if tile.camera !== null && watching.includes(tile.camera)}
-          <canvas use:canvasOf={tile.camera} aria-label={tile.name}></canvas>
+          {@const turn = turns[tile.camera] ?? 0}
+          <canvas use:canvasOf={tile.camera} aria-label={tile.name} class:turned={turn !== 0} class:quarter={turn % 180 !== 0} style:--turn="{turn}deg"></canvas>
+          <button type="button" class="turn" onclick={() => (turns[tile.camera!] = nextTurn(turn))} title={t("media.turnPicture")}>
+            <Icon name="rotate" size={16} /><span class="sr-only">{t("media.turnPicture")}</span>
+          </button>
         {:else}
           <Avatar name={tile.name} size={72} />
           {#if tile.camera !== null}
@@ -126,6 +133,7 @@
     overflow: hidden;
     border-radius: 8px;
     background: #1c1c1f;
+    container-type: size;
     outline: 3px solid transparent;
     outline-offset: -3px;
     transition: outline-color 0.15s;
@@ -140,6 +148,36 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+  /* Turned about the middle; a quarter turn swaps its sides, so it still
+     fills the tile. */
+  canvas.turned {
+    inset: auto;
+    left: 50%;
+    top: 50%;
+    translate: -50% -50%;
+    rotate: var(--turn);
+  }
+  canvas.quarter {
+    width: 100cqh;
+    height: 100cqw;
+  }
+  .turn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: rgb(0 0 0 / 0.5);
+    color: #fff;
+    opacity: 0.6;
+  }
+  .turn:hover,
+  .turn:focus-visible {
+    opacity: 1;
   }
   .watch {
     position: absolute;

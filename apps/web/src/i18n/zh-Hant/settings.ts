@@ -152,6 +152,7 @@ export default {
 "settings.inputMode": "輸入模式",
   "settings.voiceActivity": "語音活動偵測",
   "settings.pushToTalk": "按鍵通話",
+  "settings.continuous": "持續傳送",
   "settings.pttKey": "按鍵通話按鍵",
   "settings.pttRecording": "請按一個按鍵…（按 Esc 取消）",
   "settings.pttHintDesktop": "在背景中也能使用。應用程式執行時，這個按鍵會保留給 Kallisti。",

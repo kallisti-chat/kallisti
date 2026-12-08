@@ -152,6 +152,7 @@ export default {
 "settings.inputMode": "Eingabemodus",
   "settings.voiceActivity": "Sprachaktivierung",
   "settings.pushToTalk": "Push-to-Talk",
+  "settings.continuous": "Dauerhaft",
   "settings.pttKey": "Push-to-Talk-Taste",
   "settings.pttRecording": "Drücke eine Taste… (Esc zum Abbrechen)",
   "settings.pttHintDesktop": "Funktioniert auch im Hintergrund. Die Taste ist für Kallisti reserviert, solange die App läuft.",

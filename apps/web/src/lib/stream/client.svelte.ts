@@ -1,7 +1,8 @@
 import { createStreamStats, type StreamStats } from "./stats";
 import { voiceDecoder, type VoiceDecoder } from "../voice/codec";
 import { shouldFallBack } from "../voice/fallback";
-import { createPlayout, lastDue, type Playout } from "./playout";
+import { createPlayout, lastDue, playoutFor, type Playout } from "./playout";
+import { turned } from "./orientation";
 import { t } from "../i18n.svelte";
 import { cannotPlay, decodeFrame, decodeWatch, encodeFrame, pickCodec, previewSize } from "./protocol";
 import { DEFAULT_LIMITS, DEFAULT_QUALITY, KINDS, cameraConstraints, encoding, nextCamera, parseLimits, sources, type Kind, type Limits, type Quality } from "./quality";
@@ -278,7 +279,8 @@ export const createStreamClient = (url: string, token: () => Promise<string>, au
       }
       let keyAt = 0;
       let previewAt = performance.now() + PREVIEW_FIRST_MS;
-      const onFrame = (frame: VideoFrame) => {
+      const onFrame = (captured: VideoFrame) => {
+        const frame = upright(captured);
         const now = performance.now();
         if (now >= previewAt) {
           previewAt = now + PREVIEW_EVERY_MS;
@@ -404,7 +406,7 @@ export const createStreamClient = (url: string, token: () => Promise<string>, au
       canvas: null,
       sound: null,
       gain: null,
-      playout: createPlayout(),
+      playout: createPlayout(playoutFor(session)),
       pending: [],
       decoding: new Map(),
       queue: [],
@@ -719,6 +721,22 @@ const draw = (v: Viewer, frame: VideoFrame) => {
     c.height = frame.displayHeight;
   }
   c.getContext("2d")?.drawImage(frame, 0, 0);
+};
+
+// A frame drawn as it is shown: a rotated or flipped one (see orientation)
+// becomes upright pixels (WebCodecs: drawing applies rotation and flip;
+// the display size is the turned one). One canvas for all of them.
+let uprightCanvas: OffscreenCanvas | null = null;
+const upright = (frame: VideoFrame): VideoFrame => {
+  if (!turned(frame as { rotation?: number; flip?: boolean })) return frame;
+  try {
+    const c = (uprightCanvas ??= new OffscreenCanvas(1, 1));
+    if (c.width !== frame.displayWidth || c.height !== frame.displayHeight) [c.width, c.height] = [frame.displayWidth, frame.displayHeight];
+    c.getContext("2d")?.drawImage(frame, 0, 0);
+    return new VideoFrame(c, { timestamp: frame.timestamp });
+  } finally {
+    frame.close();
+  }
 };
 
 const soundSupported = async () =>

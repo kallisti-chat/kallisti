@@ -162,6 +162,7 @@ export default {
   "media.cannotEncode": "This browser cannot encode video for streaming.",
   "media.call": "Call",
   "media.showCamera": "Show camera",
+  "media.turnPicture": "Turn the picture",
   "media.micOff": "Microphone off",
   "media.micOn": "Turn on microphone",
   "media.micOffAction": "Turn off microphone",
