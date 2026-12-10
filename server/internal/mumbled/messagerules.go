@@ -4,6 +4,7 @@ import (
 	"errors"
 	"html"
 	"log/slog"
+	"time"
 
 	"kallisti.chat/server/internal/msgrules"
 )
@@ -63,27 +64,58 @@ func (s *Server) CheckMessage(session uint32, m msgrules.Message) (string, error
 	if u == nil {
 		return "", errors.New("not connected")
 	}
-	return s.checkMessageLocked(u, m)
+	return s.checkMessageLocked(session, u, m)
 }
 
-func (s *Server) checkMessageLocked(u *User, m msgrules.Message) (string, error) {
-	m.Text = s.compiled.Replace(m.Text, s.pick)
-	now, key := s.now(), timeoutKeyOf(u)
-	a := msgrules.Author{Staff: s.state.isStaff(u), Guest: !u.Registered || u.GuestAccount, Since: u.Since}
-	err := s.compiled.Check(a, m, now, s.lastPost[key])
-	switch {
-	case errors.Is(err, msgrules.ErrWord) || errors.Is(err, msgrules.ErrDomain):
-		// For moderators: there is no channel for such notes.
-		slog.Info("message refused", "user", u.Name, "registered", u.Registered, "reason", err)
-	case err == nil && m.Post && msgrules.Limited(s.rules, a, now):
-		for k, t := range s.lastPost {
-			if now.Sub(t) >= msgrules.Interval {
-				delete(s.lastPost, k)
-			}
+// checkMessageLocked requires s.mu held, releases it while matching, and
+// reacquires it before returning, including rejection paths. callers must
+// re-read mutable state after the call because it may have changed meanwhile.
+func (s *Server) checkMessageLocked(session uint32, u *User, m msgrules.Message) (string, error) {
+	c, rules := s.compiled, s.rules
+	original := m
+	for {
+		a := msgrules.Author{Staff: s.state.isStaff(u), Guest: !u.Registered || u.GuestAccount, Since: u.Since}
+		checkedAt := s.now()
+		s.mu.Unlock()
+		m = original
+		m.Text = c.Replace(m.Text, func(n int) int {
+			// injected pickers need not support concurrent calls.
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			return s.pick(n)
+		})
+		content := m
+		content.Post = false
+		err := c.Check(a, content, checkedAt, time.Time{})
+		s.mu.Lock()
+		next := s.userLocked(session)
+		if next == nil || (session&apiSessionBit == 0 && next != u) {
+			return "", errors.New("not connected")
 		}
-		s.lastPost[key] = now
+		u = next
+		current := msgrules.Author{Staff: s.state.isStaff(u), Guest: !u.Registered || u.GuestAccount, Since: u.Since}
+		if current != a {
+			continue
+		}
+		now, key := s.now(), timeoutKeyOf(u)
+		if err == nil {
+			// text was checked above; only the current cooldown remains.
+			err = c.Check(a, msgrules.Message{Post: m.Post}, now, s.lastPost[key])
+		}
+		switch {
+		case errors.Is(err, msgrules.ErrWord) || errors.Is(err, msgrules.ErrDomain):
+			// For moderators: there is no channel for such notes.
+			slog.Info("message refused", "user", u.Name, "registered", u.Registered, "reason", err)
+		case err == nil && m.Post && msgrules.Limited(rules, a, now):
+			for k, t := range s.lastPost {
+				if now.Sub(t) >= msgrules.Interval {
+					delete(s.lastPost, k)
+				}
+			}
+			s.lastPost[key] = now
+		}
+		return m.Text, err
 	}
-	return m.Text, err
 }
 
 // mumbleMessage is a Mumble client's text for the rules: the plain text
