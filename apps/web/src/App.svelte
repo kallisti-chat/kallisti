@@ -35,6 +35,7 @@
   import { refuseFileDrop } from "./lib/composer";
   import { serverOrigin } from "./lib/serverList";
   import { localStore, safeGet, safeSet, tabStorage } from "./lib/storage";
+  import { restoreHome } from "./lib/homeStart";
   import { keepShown, shownAfterRefresh } from "./lib/place";
   import { addressPath, nextWrite, readAddress } from "./lib/address";
   import { recoveryToken } from "./lib/recovery";
@@ -200,31 +201,32 @@
   let fediNotice = $state<string | null>(null);
   // Back from a fresh login for the first password: to the settings again.
   let reopenSettings = $state(fediBack?.kind === "reauth" || oidcBack?.kind === "reauth" || oidcBack?.kind === "linked");
+  // keep ownerKnown and account updates in the same restore callback; a
+  // provisional null owner would revoke saved remote sessions during startup.
+  const startupGeneration = authGeneration;
   if (!isDesktop())
-    void untrack(() => api)
-      .check()
-      .then((answer) => {
-        // The popup of a handoff: nobody's login here counts (it must not
-        // end this browser's other tabs' servers, nor the name step).
-        if (connectHome) return void (checking = false);
-        // Unknown (the server or the network failed): the login form, but
-        // nothing of the last login ends (see ownerKnown).
-        if (answer !== "unknown") ownerKnown = true;
-        const acc = answer === "unknown" ? null : answer;
-        // Logged in: a notice over the app (and no name step); else errors
-        // on the login screen.
-        if (acc) { fediSignup = false; oidcSignup = false; }
-        if (oidcBack && "text" in oidcBack) {
-          if (acc) fediNotice = oidcBack.text;
-          else if (oidcBack.kind === "error") loginNote = oidcBack.text;
-        }
-        if (fediBack && "text" in fediBack) {
-          if (acc) fediNotice = fediBack.text;
-          else if (fediBack.kind === "error") loginNote = fediBack.text;
-        }
-        // A room link's screen is known first (an invite asks the server).
-        void roomKnown.then(() => autoLogin(acc));
-      });
+    void restoreHome(untrack(() => api).check(), () => roomKnown, () => startupGeneration === authGeneration, (answer) => {
+      // The popup of a handoff: nobody's login here counts (it must not
+      // end this browser's other tabs' servers, nor the name step).
+      if (connectHome) return void (checking = false);
+      // Unknown (the server or the network failed): the login form, but
+      // nothing of the last login ends (see ownerKnown).
+      if (answer !== "unknown") ownerKnown = true;
+      const acc = answer === "unknown" ? null : answer;
+      // Logged in: a notice over the app (and no name step); else errors
+      // on the login screen.
+      if (acc) { fediSignup = false; oidcSignup = false; }
+      if (oidcBack && "text" in oidcBack) {
+        if (acc) fediNotice = oidcBack.text;
+        else if (oidcBack.kind === "error") loginNote = oidcBack.text;
+      }
+      if (fediBack && "text" in fediBack) {
+        if (acc) fediNotice = fediBack.text;
+        else if (fediBack.kind === "error") loginNote = fediBack.text;
+      }
+      // publish the known owner and account together, after the room lookup.
+      autoLogin(acc);
+    }, () => void (checking = false));
   // endAdded: the home login ends, and the added servers with it (see
   // lib/serverHub); not for a refused certificate (no login ended).
   const leave = (note: string | null, endAdded = true) => {
