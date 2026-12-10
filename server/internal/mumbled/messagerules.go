@@ -67,9 +67,10 @@ func (s *Server) CheckMessage(session uint32, m msgrules.Message) (string, error
 	return s.checkMessageLocked(session, u, m)
 }
 
+// checkMessageLocked requires s.mu held, releases it while matching, and
+// reacquires it before returning, including rejection paths. callers must
+// re-read mutable state after the call because it may have changed meanwhile.
 func (s *Server) checkMessageLocked(session uint32, u *User, m msgrules.Message) (string, error) {
-	// capture immutable rules, then release the voice/state lock while matching.
-	// callers retain the lock on return, including rejection paths.
 	c, rules := s.compiled, s.rules
 	original := m
 	for {
