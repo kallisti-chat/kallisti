@@ -662,9 +662,14 @@ func (s *Server) textMsg(c *client, m *pb.TextMessage) {
 		c.deny(timedOutText("you are", until))
 		return
 	}
-	plain, err := s.checkMessageLocked(actor, mumbleMessage(text, len(images) > 0))
+	plain, err := s.checkMessageLocked(c.session, actor, mumbleMessage(text, len(images) > 0))
 	if err != nil {
 		c.deny(deny(pb.PermissionDenied_Text, "%s", err))
+		return
+	}
+	// moderation may have changed while message matching released mu.
+	if until, ok := s.timedOutLocked(actor); ok {
+		c.deny(timedOutText("you are", until))
 		return
 	}
 	if plain != html.UnescapeString(text) { // word replacements
