@@ -201,6 +201,8 @@
   let fediNotice = $state<string | null>(null);
   // Back from a fresh login for the first password: to the settings again.
   let reopenSettings = $state(fediBack?.kind === "reauth" || oidcBack?.kind === "reauth" || oidcBack?.kind === "linked");
+  // keep ownerKnown and account updates in the same restore callback; a
+  // provisional null owner would revoke saved remote sessions during startup.
   const startupGeneration = authGeneration;
   if (!isDesktop())
     void restoreHome(untrack(() => api).check(), () => roomKnown, () => startupGeneration === authGeneration, (answer) => {
