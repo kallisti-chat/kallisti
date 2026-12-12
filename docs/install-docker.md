@@ -161,7 +161,7 @@ network, or pasta keep it.
 
 On Fedora and other SELinux systems, add `,z` to the Caddyfile mount
 (`./Caddyfile:/etc/caddy/Caddyfile:ro,z`), or Caddy cannot read it. If you
-raise `UPLOAD_MAX_MB` above 10, also raise the 11 MB request-body limit in
+raise `UPLOAD_MAX_MB` in `deploy/.env` above 10, also raise the 11 MB request-body limit in
 `deploy/Caddyfile`. For ports, volumes, backups and checks, see the
 [Docker deployment guide](deploy/docker.md).
 
