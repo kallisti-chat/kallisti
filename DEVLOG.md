@@ -3217,3 +3217,7 @@ Measured with `tests/perf/call.sh` (new, manual): two headless Chromiums in podm
 - Rotation: Chromium gives a frame's `rotation` and `flip`, and draws a frame turned; the encoder keeps only the pixels. A rotated or flipped camera frame is now drawn upright before it is encoded. With `ROTATE=180` (the fake camera gives upside-down pixels that say "turn by 180") the receiver saw 471 of 471 pictures upside down before and 470 of 470 upright after. Each tile in the call also has a turn button (a quarter per click, local).
 
 Not verified: a real tablet (whether iPad Safari exposes `rotation`; Safari has no MediaStreamTrackProcessor, so its frames come from a video element), quarter turns (only 180 was faked), the turn button in a browser.
+
+## 2026-12-12: Security updates (Go 1.27.5, pion/dtls, go-jose, x/net)
+
+govulncheck found 11 new advisories: Go 1.27.4 (net/http, encoding/json, mime/multipart), pion/dtls v3.1.13 (client authentication bypass, used by WHIP and recordings), go-jose v4.1.4 (JSON and JWK denial of service, used by OIDC) and x/net v0.60.0. The server now needs Go 1.27.5 and uses pion/dtls v3.1.14, go-jose v4.1.6 and x/net v0.64.0. govulncheck finds no vulnerabilities after the update.
