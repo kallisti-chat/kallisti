@@ -37,6 +37,8 @@ services:
       # keep the password from an earlier start.
       MUMBLED_SUPERUSER_PASSWORD: "${SUPERUSER_PASSWORD:-}"
       BACKUP_DIR: "/data/backups" # daily database backups, the newest 7 kept
+      # Per file; above 10 also raise the request-body limit in the Caddyfile.
+      UPLOAD_MAX_MB: "${UPLOAD_MAX_MB:-10}"
       # Private rooms' files only for their readers (see docs/configuration.md).
       EXPERIMENTAL_PRIVATE_ROOM_MEDIA: "${EXPERIMENTAL_PRIVATE_ROOM_MEDIA:-}"
       PRIVATE_ROOM_MEDIA_NO_SIGNED_LINKS: "${PRIVATE_ROOM_MEDIA_NO_SIGNED_LINKS:-}"
