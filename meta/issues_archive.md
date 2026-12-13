@@ -413,3 +413,4 @@
 - [x] [Whisper, shout and priority speaker in the web client](issues/web-whisper-and-priority-speaker.md)
 - [x] [Arrow keys through all media of a channel](issues/channel-media-viewer.md)
 - [x] [Read-only text channels](issues/read-only-channels.md)
+- [x] [Audio: cover and title](issues/audio-cover-and-tags.md)

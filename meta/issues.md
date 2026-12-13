@@ -23,7 +23,6 @@
 - [ ] [Message HTML: forms](issues/message-forms.md)
 - [ ] [Mentions of names with emoji](issues/mention-emoji-names.md)
 - [ ] [Shorten long links in messages](issues/shorten-long-links.md)
-- [ ] [Audio: cover and title](issues/audio-cover-and-tags.md)
 - [ ] [Rethink the split of text and voice channels](issues/text-voice-split.md)
 - [ ] [Remove the fallback for plain-named session cookies (after 2026-11-28)](issues/remove-plain-cookie-fallback.md)
 - [ ] [Log in with a QR code](issues/qr-login.md)
