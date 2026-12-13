@@ -289,6 +289,13 @@ describe("uploads", () => {
     expect(parseServerEvent(JSON.stringify({ type: "message", message: { ...msg(1), upload: broken } }))).toBeNull();
   });
 
+  it("keeps audio's title and artist", () => {
+    const upload = { url: "/files/k/a.mp3", name: "a.mp3", type: "audio/mpeg", size: 3, title: "Song", artist: "Band" };
+    const ev = parseServerEvent(JSON.stringify({ type: "message", message: { ...msg(1), upload } }));
+    expect(ev?.type === "message" && ev.message.upload).toEqual(upload);
+    expect(parseServerEvent(JSON.stringify({ type: "message", message: { ...msg(1), upload: { ...upload, title: 1 } } }))).toBeNull();
+  });
+
   it("drops a broken attachment", () => {
     expect(parseServerEvent(JSON.stringify({ type: "message", message: { ...msg(1), upload: { url: 1 } } }))).toBeNull();
   });

@@ -31,6 +31,11 @@ export const attachmentView = (u: { type: string; name: string; preview?: string
 export const afterImageError = (src: string | null, u: { type: string; url: string }) =>
   src !== null && src !== u.url && !previewOnly(u) ? u.url : null;
 
+// An audio file's heading from its tags: "Artist – Title", or the title
+// alone (null: no title, the file name is the heading).
+export const audioTitle = ({ title, artist }: { title?: string; artist?: string }) =>
+  title ? (artist ? `${artist} – ${title}` : title) : null;
+
 // What the lightbox shows: the picture, or the preview of one shown only
 // by it, with the original to download.
 export const lightboxOf = (u: { type: string; name: string; url: string; preview?: string }) =>
