@@ -94,12 +94,13 @@ func TestUploadsAndAttachments(t *testing.T) {
 	s.EnsureChannels([]string{"general"})
 	at := time.Date(2026, 10, 14, 12, 0, 0, 0, time.UTC)
 	cat := Media{Width: 640, Height: 480, Duration: 1500}
-	u, err := s.AddUpload(Upload{Key: "k1", Name: "cat.png", Type: "image/png", Size: 1234, Author: "alice", Media: cat}, at)
+	tags := Tags{Title: "Meow", Artist: "Cat"}
+	u, err := s.AddUpload(Upload{Key: "k1", Name: "cat.png", Type: "image/png", Size: 1234, Author: "alice", Media: cat, Tags: tags}, at)
 	if err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.UploadByKey("k1")
-	if err != nil || got.ID != u.ID || got.Name != "cat.png" || got.Author != "alice" || got.Used || got.Media != cat {
+	if err != nil || got.ID != u.ID || got.Name != "cat.png" || got.Author != "alice" || got.Used || got.Media != cat || got.Tags != tags {
 		t.Fatalf("got %+v %v", got, err)
 	}
 	m, err := s.AddMessage(NewMessage{ChannelID: 1, Author: "alice", Text: "look", At: at, Uploads: []Attachment{{ID: u.ID}}})
@@ -118,7 +119,7 @@ func TestUploadsAndAttachments(t *testing.T) {
 		t.Fatal("expected an error for a used upload")
 	}
 	hist, _ := s.History(1, 0, 10)
-	if len(hist) != 1 || len(hist[0].Uploads) != 1 || hist[0].Uploads[0].Key != "k1" || hist[0].Uploads[0].Size != 1234 || hist[0].Uploads[0].Media != cat {
+	if len(hist) != 1 || len(hist[0].Uploads) != 1 || hist[0].Uploads[0].Key != "k1" || hist[0].Uploads[0].Size != 1234 || hist[0].Uploads[0].Media != cat || hist[0].Uploads[0].Tags != tags {
 		t.Fatalf("history: %+v", hist)
 	}
 	if _, err := s.UploadByKey("nope"); err == nil {
@@ -942,17 +943,19 @@ func TestUploadPreviews(t *testing.T) {
 	image, _ := s.AddUpload(Upload{Key: "image", Name: "b.png", Type: "image/png", Size: 1, Author: "a"}, at)
 	s.AddUpload(Upload{Key: "unused", Name: "c.png", Type: "image/png", Size: 1, Author: "a"}, at)
 	zip, _ := s.AddUpload(Upload{Key: "zip", Name: "d.zip", Type: "application/zip", Size: 1, Author: "a"}, at)
-	for _, u := range []Upload{video, image, zip} {
+	song, _ := s.AddUpload(Upload{Key: "song", Name: "e.mp3", Type: "audio/mpeg", Size: 1, Author: "a"}, at)
+	for _, u := range []Upload{video, image, zip, song} {
 		s.AddMessage(NewMessage{ChannelID: 1, Author: "a", At: at, Uploads: []Attachment{{ID: u.ID}}})
 	}
 	todo, err := s.UploadsWithoutPreview()
-	if err != nil || len(todo) != 2 || todo[0].Key != "image" || todo[1].Key != "video" {
-		t.Fatalf("without preview (newest first, attached pictures and videos): %+v %v", todo, err)
+	if err != nil || len(todo) != 3 || todo[0].Key != "song" || todo[1].Key != "image" || todo[2].Key != "video" {
+		t.Fatalf("without preview (newest first, attached pictures, videos and audio): %+v %v", todo, err)
 	}
 	if found, err := s.SetUploadPreview("video", "image/webp"); !found || err != nil {
 		t.Fatalf("set: %v %v", found, err)
 	}
 	s.SetUploadPreview("image", NoPreview)
+	s.SetUploadPreview("song", NoPreview)
 	if found, _ := s.SetUploadPreview("gone", "image/webp"); found {
 		t.Fatal("set for a missing upload")
 	}

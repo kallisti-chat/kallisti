@@ -581,6 +581,9 @@ type wireUpload struct {
 	Preview     string `json:"preview,omitempty"`
 	PreviewType string `json:"previewType,omitempty"`
 	Description string `json:"description,omitempty"` // alt text
+	// Audio's tags (see mediasize.ReadTags).
+	Title  string `json:"title,omitempty"`
+	Artist string `json:"artist,omitempty"`
 }
 
 // wireAttachment is an upload to attach to a message being sent.
@@ -667,7 +670,7 @@ func (h *Hub) toWireFor(m store.Message, viewer *uint32) wireMessage {
 	}
 	for _, u := range m.Uploads {
 		w.Uploads = append(w.Uploads, wireUpload{URL: h.fileURL(u, ""), Name: u.Name, Type: u.Type, Size: u.Size, Width: u.Width, Height: u.Height,
-			Duration: u.Duration, Preview: h.previewURL(u), PreviewType: previewType(u), Description: u.Description})
+			Duration: u.Duration, Preview: h.previewURL(u), PreviewType: previewType(u), Description: u.Description, Title: u.Title, Artist: u.Artist})
 	}
 	if len(w.Uploads) > 0 {
 		w.Upload = &w.Uploads[0]

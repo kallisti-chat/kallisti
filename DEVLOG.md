@@ -3221,3 +3221,7 @@ Not verified: a real tablet (whether iPad Safari exposes `rotation`; Safari has 
 ## 2026-12-12: Security updates (Go 1.27.5, pion/dtls, go-jose, x/net)
 
 govulncheck found 11 new advisories: Go 1.27.4 (net/http, encoding/json, mime/multipart), pion/dtls v3.1.13 (client authentication bypass, used by WHIP and recordings), go-jose v4.1.4 (JSON and JWK denial of service, used by OIDC) and x/net v0.60.0. The server now needs Go 1.27.5 and uses pion/dtls v3.1.14, go-jose v4.1.6 and x/net v0.64.0. govulncheck finds no vulnerabilities after the update.
+
+## 2026-12-13: Audio cover and title
+
+lain: an MP3 with an ID3 title, artist and cover showed only the generic card (meta/issues/audio-cover-and-tags.md). Now the server reads the title and artist at upload (`mediasize.ReadTags`, Go, headers only: ID3v2.2 to 2.4 for MP3, the iTunes tags `©nam` and `©ART` for MP4 audio; at most 200 characters, no control characters) and keeps them in the new upload columns `title` and `artist`. Attachments carry them as `title` and `artist` when not empty. MP3, MP4, FLAC and Ogg audio get the embedded picture as their preview (ffmpeg, 480 px, as a video's poster); a file without one gets none, as a failed preview. Old audio gets its cover once at the next start (MakeMissingPreviews); its title and artist are not read again (only new uploads). The web audio card shows the cover in place of the extension box and "Artist – Title" above the file name. Not read: Vorbis comments (FLAC, Ogg) and ID3v1.

@@ -197,12 +197,12 @@ func (h *Handler) upload(w http.ResponseWriter, r *http.Request) {
 	// Images too large to show (see imagesize; the header can come after
 	// the first 512 bytes) have no size: downloads.
 	ctype := storedType(head, name)
-	media := measure(dst, ctype)
+	media, tags := measure(dst, ctype)
 	name = h.uploadName(ctype, name, r.Header.Get("Content-Type"))
 	if isPicture(ctype) && media.Width == 0 {
 		ctype = "application/octet-stream"
 	}
-	u, err := h.Store.AddUpload(store.Upload{Key: key, Name: cleanName(name), Type: ctype, Size: size, Author: author, Media: media}, h.Now())
+	u, err := h.Store.AddUpload(store.Upload{Key: key, Name: cleanName(name), Type: ctype, Size: size, Author: author, Media: media, Tags: tags}, h.Now())
 	if err != nil {
 		os.Remove(dst)
 		jsonError(w, "cannot store file", http.StatusInternalServerError)
@@ -320,9 +320,14 @@ func storedType(head []byte, name string) string {
 	return cmp.Or(mediaType(head, name), "application/octet-stream")
 }
 
-// measure reads a stored file's size and length (see mediasize).
-func measure(path, ctype string) store.Media {
-	return measureFile(path, func(io.ReaderAt) string { return ctype })
+// measure reads a stored file's size, length and tags (see mediasize).
+func measure(path, ctype string) (m store.Media, t store.Tags) {
+	withFile(path, func(f io.ReaderAt, size int64) { m, t = probe(f, size, ctype) })
+	return m, t
+}
+
+func probe(f io.ReaderAt, size int64, ctype string) (store.Media, store.Tags) {
+	return store.Media(mediasize.Probe(f, size, ctype)), store.Tags(mediasize.ReadTags(f, size, ctype))
 }
 
 // Measure reads an upload's size and length from its file, for uploads
@@ -331,20 +336,21 @@ func (h *Handler) Measure(u store.Upload) store.Media {
 	if !plainKey(u.Key) {
 		return store.Media{}
 	}
-	return measureFile(filepath.Join(h.Dir, u.Key), func(f io.ReaderAt) string { return servedType(u, f) })
+	var m store.Media
+	withFile(filepath.Join(h.Dir, u.Key), func(f io.ReaderAt, size int64) { m = store.Media(mediasize.Probe(f, size, servedType(u, f))) })
+	return m
 }
 
-func measureFile(path string, ctype func(io.ReaderAt) string) store.Media {
+// withFile calls read with an open file and its size, if it opens.
+func withFile(path string, read func(f io.ReaderAt, size int64)) {
 	f, err := os.Open(path) // #nosec G304 -- Dir and a randomKey, or a plainKey (Measure)
 	if err != nil {
-		return store.Media{}
+		return
 	}
 	defer f.Close()
-	st, err := f.Stat()
-	if err != nil {
-		return store.Media{}
+	if st, err := f.Stat(); err == nil {
+		read(f, st.Size())
 	}
-	return store.Media(mediasize.Probe(f, st.Size(), ctype(f)))
 }
 
 // servedType is an upload's type as served: uploads from before media
@@ -500,9 +506,9 @@ func (h *Handler) Save(author, name, ctype string, data []byte) (store.Upload, e
 	if err := os.WriteFile(dst, data, 0o600); err != nil {
 		return store.Upload{}, err
 	}
-	media := store.Media(mediasize.Probe(bytes.NewReader(data), n, ctype))
+	media, tags := probe(bytes.NewReader(data), n, ctype)
 	name = h.uploadName(ctype, name, ctype)
-	u, err := h.Store.AddUpload(store.Upload{Key: key, Name: cleanName(name), Type: ctype, Size: n, Author: author, Media: media}, h.Now())
+	u, err := h.Store.AddUpload(store.Upload{Key: key, Name: cleanName(name), Type: ctype, Size: n, Author: author, Media: media, Tags: tags}, h.Now())
 	if err != nil {
 		os.Remove(dst)
 		return u, err

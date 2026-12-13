@@ -43,6 +43,7 @@ func TestArgs(t *testing.T) {
 		{"jpeg turned by exif", JPEG, Job{Type: "image/jpeg", Max: 1000, Orientation: 6}, []string{"-f jpeg_pipe", "-vf transpose=1,scale=", "-c:v mjpeg -threads 1 -pix_fmt yuvj420p -q:v 4 -f mjpeg"}, nil},
 		{"jpeg mirrored", JPEG, Job{Type: "image/jpeg", Max: 1000, Orientation: 2}, []string{"-vf hflip,scale="}, nil},
 		{"webp", WebP, Job{Type: "image/webp", Max: 1000}, []string{"-f webp_pipe"}, nil},
+		{"mp3's cover", WebP, Job{Type: "audio/mpeg", Max: 480}, []string{"-f mp3 -i", "-frames:v 1 -an", "-pix_fmt yuv420p"}, []string{"-noautorotate"}},
 		{"fewer pixels", WebP, Job{Type: "image/webp", Max: 1000, MaxPixels: 100}, []string{"-max_pixels 100 -f webp_pipe"}, nil},
 		// A GIF's video: all frames, even sides (H.264), no sound, playable
 		// while it loads.
@@ -356,6 +357,7 @@ func TestRealFFmpeg(t *testing.T) {
 		{Job{Src: "../mediasize/testdata/vp9.webm", Type: "video/webm", Max: 480}, mediasize.Info{Width: 64, Height: 48}},
 		{Job{Src: filepath.Join(dir, "png"), Type: "image/png", Max: 1000}, mediasize.Info{Width: 1000, Height: 500}},
 		{Job{Src: filepath.Join(dir, "jpeg"), Type: "image/jpeg", Max: 1000, Orientation: 6}, mediasize.Info{Width: 30, Height: 40}},
+		{Job{Src: "../mediasize/testdata/cover.mp3", Type: "audio/mpeg", Max: 480}, mediasize.Info{Width: 64, Height: 48}},
 	} {
 		c.job.Dst = filepath.Join(dir, "out")
 		ctype, err := m.Make(t.Context(), c.job)
@@ -373,6 +375,10 @@ func TestRealFFmpeg(t *testing.T) {
 				t.Errorf("transparency lost: %v", err)
 			}
 		}
+	}
+	// Audio without a cover: none.
+	if _, err := m.Make(t.Context(), Job{Src: "../mediasize/testdata/audio.m4a", Dst: filepath.Join(dir, "out"), Type: "audio/mp4", Max: 480}); !errors.Is(err, ErrFailed) {
+		t.Errorf("audio without a cover: %v", err)
 	}
 	// An animated GIF of odd sides: a video of even ones.
 	if !tool.Video {

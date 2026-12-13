@@ -150,6 +150,7 @@ type Upload struct {
 	// Used: attached to a message. An upload can be attached once.
 	Used bool
 	Media
+	Tags
 	// Preview: the type of a smaller picture made from it (see files),
 	// "" if none was made yet, NoPreview if none can be.
 	Preview     string
@@ -169,6 +170,9 @@ type Media struct {
 	Width, Height int
 	Duration      int64
 }
+
+// Tags: audio's title and artist ("": none; see mediasize.ReadTags).
+type Tags struct{ Title, Artist string }
 
 // Store has two handles on the database. db is the one connection that
 // writes, and still reads most things. rdb only reads, on a few
@@ -519,6 +523,8 @@ func migrate(db *sql.DB) error {
 		{"message_id", "INTEGER"}, // the message it is attached to
 		{"position", "INTEGER NOT NULL DEFAULT 0"},
 		{"description", "TEXT NOT NULL DEFAULT ''"},
+		{"title", "TEXT NOT NULL DEFAULT ''"},
+		{"artist", "TEXT NOT NULL DEFAULT ''"},
 	}); err != nil {
 		return err
 	}
@@ -935,8 +941,8 @@ func (s *Store) AddMessage(n NewMessage) (Message, error) {
 }
 
 func (s *Store) AddUpload(u Upload, at time.Time) (Upload, error) {
-	res, err := s.db.Exec(`INSERT INTO uploads (key, name, type, size, author, created_at, width, height, duration) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		u.Key, u.Name, u.Type, u.Size, u.Author, at.UnixMilli(), u.Width, u.Height, u.Duration)
+	res, err := s.db.Exec(`INSERT INTO uploads (key, name, type, size, author, created_at, width, height, duration, title, artist) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		u.Key, u.Name, u.Type, u.Size, u.Author, at.UnixMilli(), u.Width, u.Height, u.Duration, u.Title, u.Artist)
 	if err != nil {
 		return Upload{}, err
 	}
@@ -1012,11 +1018,11 @@ func (s *Store) SetUploadPreview(key, ctype string) (found bool, err error) {
 	return n > 0, err
 }
 
-// UploadsWithoutPreview: attached pictures and videos without a preview
-// (made or refused), the newest first.
+// UploadsWithoutPreview: attached pictures, videos and audio that can have
+// a cover (see thumbs) without a preview (made or refused), the newest first.
 func (s *Store) UploadsWithoutPreview() ([]Upload, error) {
 	rows, err := s.db.Query(`SELECT ` + uploadColumns + ` FROM uploads
-		WHERE used = 1 AND preview = '' AND (type LIKE 'image/%' OR type LIKE 'video/%') ORDER BY id DESC`)
+		WHERE used = 1 AND preview = '' AND (type LIKE 'image/%' OR type LIKE 'video/%' OR type IN ('audio/mpeg', 'audio/mp4', 'audio/flac', 'audio/ogg')) ORDER BY id DESC`)
 	if err != nil {
 		return nil, err
 	}
@@ -1055,12 +1061,12 @@ func (s *Store) UploadChannel(key string) (int64, error) {
 	return channel, err
 }
 
-const uploadColumns = `id, key, name, type, size, author, created_at, used, width, height, duration, preview, description`
+const uploadColumns = `id, key, name, type, size, author, created_at, used, width, height, duration, preview, description, title, artist`
 
 func scanUpload(row interface{ Scan(...any) error }, more ...any) (Upload, error) {
 	var u Upload
 	var at int64
-	err := row.Scan(append([]any{&u.ID, &u.Key, &u.Name, &u.Type, &u.Size, &u.Author, &at, &u.Used, &u.Width, &u.Height, &u.Duration, &u.Preview, &u.Description}, more...)...)
+	err := row.Scan(append([]any{&u.ID, &u.Key, &u.Name, &u.Type, &u.Size, &u.Author, &at, &u.Used, &u.Width, &u.Height, &u.Duration, &u.Preview, &u.Description, &u.Title, &u.Artist}, more...)...)
 	u.CreatedAt = time.UnixMilli(at).UTC()
 	return u, err
 }

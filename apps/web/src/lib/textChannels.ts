@@ -52,7 +52,8 @@ export type TextChannel = { id: number; name: string; mumble?: number; topic?: s
 // the server does not know them.
 // preview: a smaller picture (see lib/media chatSrc), once the server made one;
 // previewType: its type (video/mp4: a large GIF's video, see chatVideo).
-// description: the alt text. A spoiler's name starts with "SPOILER_" (see
+// description: the alt text. title, artist: audio's tags (see lib/media
+// audioTitle). A spoiler's name starts with "SPOILER_" (see
 // lib/media spoilerUpload).
 export type Attachment = {
   url: string;
@@ -65,6 +66,8 @@ export type Attachment = {
   preview?: string;
   previewType?: string;
   description?: string;
+  title?: string;
+  artist?: string;
 };
 export type TextMessage = {
   id: number;
@@ -606,7 +609,9 @@ const isAttachment = (v: unknown): v is Attachment =>
   optSize(v.duration) &&
   optStr(v.preview) &&
   optStr(v.previewType) &&
-  optStr(v.description);
+  optStr(v.description) &&
+  optStr(v.title) &&
+  optStr(v.artist);
 const isPreview = (v: unknown): v is LinkPreview =>
   isObj(v) &&
   isStr(v.url) &&

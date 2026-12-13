@@ -48,7 +48,8 @@ func TestPreviewJob(t *testing.T) {
 		{"too many pixels", store.Upload{Type: "image/jpeg", Size: 5 << 20, Media: store.Media{Width: 9000, Height: 9000}}, thumbs.WebP, false, 0, false},
 		{"video with too many pixels", store.Upload{Type: "video/mp4", Media: store.Media{Width: 16000, Height: 9000}}, thumbs.WebP, false, 0, false},
 		{"picture of unknown size", store.Upload{Type: "image/png", Size: 5 << 20}, thumbs.WebP, false, 0, false},
-		{"audio", store.Upload{Type: "audio/mp4", Media: store.Media{Duration: 5000}}, thumbs.WebP, false, 0, false},
+		{"audio: its cover", store.Upload{Type: "audio/mp4", Media: store.Media{Duration: 5000}}, thumbs.WebP, true, 480, false},
+		{"wav: none", store.Upload{Type: "audio/wav"}, thumbs.WebP, false, 0, false},
 		{"download", store.Upload{Type: "application/octet-stream", Size: 5 << 20}, thumbs.WebP, false, 0, false},
 	} {
 		c.u.Key = "k"

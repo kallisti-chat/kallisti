@@ -3,6 +3,7 @@ import {
   afterImageError,
   asSpoiler,
   attachmentView,
+  audioTitle,
   chatSrc,
   chatVideo,
   downloadUrl,
@@ -117,6 +118,15 @@ describe("shownLength", () => {
     expect(shownLength(0, 3000)).toBe(3);
     expect(shownLength(Infinity, 3000)).toBe(3); // a recording without a length
     expect(shownLength(NaN)).toBe(0);
+  });
+});
+
+describe("audioTitle", () => {
+  it("is artist and title, or the title alone", () => {
+    expect(audioTitle({ title: "Song", artist: "Band" })).toBe("Band – Song");
+    expect(audioTitle({ title: "Song" })).toBe("Song");
+    expect(audioTitle({ artist: "Band" })).toBeNull();
+    expect(audioTitle({})).toBeNull();
   });
 });
 
