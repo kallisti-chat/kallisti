@@ -31,6 +31,17 @@ func ReadTags(r io.ReaderAt, size int64, ctype string) Tags {
 	return Tags{cleanTag(t.Title), cleanTag(t.Artist)}
 }
 
+// field is the title or the artist (nil: neither).
+func (t *Tags) field(title, artist bool) *string {
+	switch {
+	case title:
+		return &t.Title
+	case artist:
+		return &t.Artist
+	}
+	return nil
+}
+
 func syncsafeInt(b []byte) int64 {
 	return int64(b[0]&0x7f)<<21 | int64(b[1]&0x7f)<<14 | int64(b[2]&0x7f)<<7 | int64(b[3]&0x7f)
 }
@@ -43,6 +54,11 @@ func id3Tags(r io.ReaderAt, size int64) Tags {
 	if len(h) < 10 || string(h[:3]) != "ID3" || h[3] < 2 || h[3] > 4 {
 		return t
 	}
+	// APPROXIMATION: in versions 2.2 and 2.3 the unsynchronisation flag
+	// covers the frame headers too; only the texts are resynchronised here,
+	// so frames after one with 0xFF bytes can be missed (rare in practice).
+	// Version 2.4 tags with plain (not syncsafe) frame sizes are not read
+	// past a frame of 128 bytes or more.
 	version, unsync := h[3], h[5]&0x80 != 0
 	end, off, head := min(size, 10+syncsafeInt(h[6:])), int64(10), int64(10)
 	if version == 2 {
@@ -78,7 +94,7 @@ func id3Tags(r io.ReaderAt, size int64) Tags {
 		if off = start + n; off > end {
 			break
 		}
-		field := map[string]*string{"TIT2": &t.Title, "TT2": &t.Title, "TPE1": &t.Artist, "TP1": &t.Artist}[id]
+		field := t.field(id == "TIT2" || id == "TT2", id == "TPE1" || id == "TP1")
 		if field == nil || *field != "" {
 			continue
 		}
@@ -143,7 +159,7 @@ func (w *walker) mp4Tags(size int64) Tags {
 		}
 		w.within(start, end, []string{"ilst"}, func(start, end int64) {
 			w.boxes(start, end, func(typ string, start, end int64) bool {
-				field := map[string]*string{"\xa9nam": &t.Title, "\xa9ART": &t.Artist}[typ]
+				field := t.field(typ == "\xa9nam", typ == "\xa9ART")
 				if field != nil {
 					w.within(start, end, []string{"data"}, func(start, end int64) {
 						if b := read(w.r, start, end, maxText); len(b) > 8 && binary.BigEndian.Uint32(b) == 1 { // UTF-8
