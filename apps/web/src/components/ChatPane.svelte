@@ -2204,7 +2204,7 @@
   {:else if view !== "file"}
     {@const failed = () => (unplayable = new Set([...unplayable, upload.url]))}
     {#if view === "audio"}
-      <AudioPlayer url={upload.url} name={upload.name} size={upload.size} length={upload.duration} onError={failed} />
+      <AudioPlayer url={upload.url} name={upload.name} size={upload.size} length={upload.duration} cover={upload.preview} title={upload.title} artist={upload.artist} onError={failed} />
     {:else}
       <VideoPlayer url={upload.url} poster={upload.preview} name={upload.name} size={upload.size} width={upload.width} height={upload.height} length={upload.duration} onLoad={keepBottom} onError={failed} />
     {/if}
