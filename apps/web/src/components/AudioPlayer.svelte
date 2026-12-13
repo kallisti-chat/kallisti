@@ -31,7 +31,7 @@
 <div class="player">
   <div class="top">
     {#if cover && !coverFailed}
-      <img class="cover" src={cover} alt="" onerror={() => (coverFailed = true)} />
+      <img class="cover" src={cover} alt="" loading="lazy" onerror={() => (coverFailed = true)} />
     {:else}
       <span class="kind" aria-hidden="true">{ext}</span>
     {/if}
