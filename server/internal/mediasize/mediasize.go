@@ -1,7 +1,8 @@
 // Package mediasize reads the size of pictures and videos and the length
 // of videos and audio from their headers, so clients can keep the space
-// for them before they load. Best effort: zero is unknown. Only headers
-// are read, a bounded number of bytes whatever the input.
+// for them before they load, and the title and artist of audio (tags.go).
+// Best effort: zero is unknown. Only headers are read, a bounded number
+// of bytes whatever the input.
 package mediasize
 
 import (
