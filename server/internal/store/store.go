@@ -1018,11 +1018,11 @@ func (s *Store) SetUploadPreview(key, ctype string) (found bool, err error) {
 	return n > 0, err
 }
 
-// UploadsWithoutPreview: attached pictures and videos without a preview
-// (made or refused), the newest first.
+// UploadsWithoutPreview: attached pictures, videos and audio without a
+// preview (made or refused), the newest first.
 func (s *Store) UploadsWithoutPreview() ([]Upload, error) {
 	rows, err := s.db.Query(`SELECT ` + uploadColumns + ` FROM uploads
-		WHERE used = 1 AND preview = '' AND (type LIKE 'image/%' OR type LIKE 'video/%') ORDER BY id DESC`)
+		WHERE used = 1 AND preview = '' AND (type LIKE 'image/%' OR type LIKE 'video/%' OR type LIKE 'audio/%') ORDER BY id DESC`)
 	if err != nil {
 		return nil, err
 	}

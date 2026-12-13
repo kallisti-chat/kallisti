@@ -1,5 +1,6 @@
 // Package thumbs makes small pictures of uploads with ffmpeg, if it is
-// installed: a frame of a video, a smaller copy of a large picture.
+// installed: a frame of a video, a smaller copy of a large picture, the
+// cover of audio.
 // ffmpeg runs as a separate process, at low priority (nice), with a time
 // limit, and on the stored file only: local files as the only protocol,
 // the demuxer given by the upload's type (no playlists that point
@@ -53,6 +54,11 @@ var demuxers = map[string]string{
 	"image/webp": "webp_pipe",
 	"image/jxl":  "jpegxl_pipe", // also the container; libjxl turns by the orientation
 	"image/gif":  "gif",         // as a video only (see Job.Video)
+	// Audio: its cover (an attached picture is its video stream).
+	"audio/mpeg": "mp3",
+	"audio/mp4":  "mov",
+	"audio/flac": "flac",
+	"audio/ogg":  "ogg",
 }
 
 // Supported: Make can read uploads of this type.

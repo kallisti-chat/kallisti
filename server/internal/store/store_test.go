@@ -943,17 +943,19 @@ func TestUploadPreviews(t *testing.T) {
 	image, _ := s.AddUpload(Upload{Key: "image", Name: "b.png", Type: "image/png", Size: 1, Author: "a"}, at)
 	s.AddUpload(Upload{Key: "unused", Name: "c.png", Type: "image/png", Size: 1, Author: "a"}, at)
 	zip, _ := s.AddUpload(Upload{Key: "zip", Name: "d.zip", Type: "application/zip", Size: 1, Author: "a"}, at)
-	for _, u := range []Upload{video, image, zip} {
+	song, _ := s.AddUpload(Upload{Key: "song", Name: "e.mp3", Type: "audio/mpeg", Size: 1, Author: "a"}, at)
+	for _, u := range []Upload{video, image, zip, song} {
 		s.AddMessage(NewMessage{ChannelID: 1, Author: "a", At: at, Uploads: []Attachment{{ID: u.ID}}})
 	}
 	todo, err := s.UploadsWithoutPreview()
-	if err != nil || len(todo) != 2 || todo[0].Key != "image" || todo[1].Key != "video" {
-		t.Fatalf("without preview (newest first, attached pictures and videos): %+v %v", todo, err)
+	if err != nil || len(todo) != 3 || todo[0].Key != "song" || todo[1].Key != "image" || todo[2].Key != "video" {
+		t.Fatalf("without preview (newest first, attached pictures, videos and audio): %+v %v", todo, err)
 	}
 	if found, err := s.SetUploadPreview("video", "image/webp"); !found || err != nil {
 		t.Fatalf("set: %v %v", found, err)
 	}
 	s.SetUploadPreview("image", NoPreview)
+	s.SetUploadPreview("song", NoPreview)
 	if found, _ := s.SetUploadPreview("gone", "image/webp"); found {
 		t.Fatal("set for a missing upload")
 	}

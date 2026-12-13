@@ -15,8 +15,8 @@ import (
 	"kallisti.chat/server/internal/thumbs"
 )
 
-// Previews (with ffmpeg, see thumbs): a video's frame as its poster, a
-// large picture made smaller for the chat, a large GIF as a video shown
+// Previews (with ffmpeg, see thumbs): a video's frame as its poster, the
+// cover of audio, a large picture made smaller for the chat, a large GIF as a video shown
 // like a picture (the original is for the lightbox and downloads). Made after the upload is stored, never in its
 // request; kept next to it as <key>.preview and served at its URL with
 // ?preview, so the same key gives access. A failed or useless preview is
@@ -47,6 +47,9 @@ func previewJob(u store.Upload, dir string, f thumbs.Format, video bool) (thumbs
 		return j, false
 	case strings.HasPrefix(u.Type, "video/"):
 		j.Max, j.Seek = thumbSide, u.Duration >= 2000
+		return j, true
+	case strings.HasPrefix(u.Type, "audio/"): // its cover; none without one (ErrFailed)
+		j.Max = thumbSide
 		return j, true
 	case u.Type == "image/gif":
 		j.Max, j.Video = gifSide, true
