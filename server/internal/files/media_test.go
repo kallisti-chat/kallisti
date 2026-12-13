@@ -85,6 +85,19 @@ func TestAudioAndVideoAreServedForPlaying(t *testing.T) {
 	}
 }
 
+func TestAudioKeepsItsTitleAndArtist(t *testing.T) {
+	srv, s, _ := setupHandler(t, 1<<20)
+	frame := func(id, text string) string {
+		return id + "\x00\x00\x00" + string(rune(len(text)+1)) + "\x00\x00\x03" + text
+	}
+	frames := frame("TIT2", "Song") + frame("TPE1", "Band")
+	mp3 := append([]byte("ID3\x04\x00\x00\x00\x00\x00"+string(rune(len(frames)))+frames), 0xff, 0xfb, 0x90, 0x64)
+	_, v := upload(t, srv, "good", "song.mp3", "audio/mpeg", append(mp3, make([]byte, 2000)...))
+	if u, err := s.UploadByKey(v["key"].(string)); err != nil || u.Tags != (store.Tags{Title: "Song", Artist: "Band"}) {
+		t.Fatalf("%+v %v", u, err)
+	}
+}
+
 // AVIF (which Go's sniffing does not know) is an inline picture when its
 // header gives a size inline pictures may have; else a download.
 func TestAVIFIsShownInline(t *testing.T) {

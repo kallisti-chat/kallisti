@@ -331,7 +331,7 @@ func TestSendWithUpload(t *testing.T) {
 	h := newHub(t, "general")
 	alice, bob := ready(t, h, "alice"), ready(t, h, "bob")
 	if _, err := h.store.AddUpload(store.Upload{Key: "abc", Name: "cat.png", Type: "image/png", Size: 3, Author: "alice",
-		Media: store.Media{Width: 640, Height: 480, Duration: 7}}, clock); err != nil {
+		Media: store.Media{Width: 640, Height: 480, Duration: 7}, Tags: store.Tags{Title: "Meow"}}, clock); err != nil {
 		t.Fatal(err)
 	}
 	// Someone else's upload is refused.
@@ -345,7 +345,7 @@ func TestSendWithUpload(t *testing.T) {
 	msg := m["message"].(map[string]any)
 	up, _ := msg["upload"].(map[string]any)
 	if m["type"] != "message" || up["name"] != "cat.png" || up["type"] != "image/png" || up["url"] != "/files/abc/cat.png" ||
-		up["width"] != 640.0 || up["height"] != 480.0 || up["duration"] != 7.0 {
+		up["width"] != 640.0 || up["height"] != 480.0 || up["duration"] != 7.0 || up["title"] != "Meow" || up["artist"] != nil {
 		t.Fatalf("got %v", m)
 	}
 	next(t, bob)
