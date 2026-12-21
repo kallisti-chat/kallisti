@@ -114,7 +114,7 @@ export default {
   },
   "login.serverUnread": "{name}、未読メッセージあり",
   "login.addServer": "サーバーを追加",
-  "login.addServerHint": "どの Kallisti サーバーでも追加できます。ここのアカウント、またはそちらのアカウントを使います。",
+  "login.addServerHint": "別の Kallisti サーバーを追加します。このサーバーのアカウント、またはそのサーバーにあるアカウントでログインします。",
   "login.serverInList": "このサーバーはすでにリストにあります。",
   "login.cannotReach": "{origin} に接続できません。アドレスを確認するか、もう一度お試しください。",
   "login.notKallisti": "{origin} は Kallisti サーバーではありません。",

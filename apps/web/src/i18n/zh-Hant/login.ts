@@ -114,7 +114,7 @@ export default {
   },
   "login.serverUnread": "{name}，有未讀訊息",
   "login.addServer": "新增伺服器",
-  "login.addServerHint": "任何 Kallisti 伺服器：使用你在這裡的帳號，或你在那裡已有的帳號。",
+  "login.addServerHint": "新增另一個 Kallisti 伺服器。使用你在本伺服器的帳號，或你在那個伺服器上的帳號登入。",
   "login.serverInList": "這個伺服器已在清單中。",
   "login.cannotReach": "無法連線至 {origin}。請檢查位址，或再試一次。",
   "login.notKallisti": "{origin} 不是 Kallisti 伺服器。",

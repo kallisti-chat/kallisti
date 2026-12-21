@@ -115,7 +115,7 @@ export default {
   },
   "login.serverUnread": "{name}, ungelesene Nachrichten",
   "login.addServer": "Server hinzufügen",
-  "login.addServerHint": "Jeder Kallisti-Server: mit deinem Konto von hier oder einem, das du dort hast.",
+  "login.addServerHint": "Füge einen weiteren Kallisti-Server hinzu. Melde dich dort mit deinem Konto von diesem Server an oder mit einem Konto, das du auf jenem Server hast.",
   "login.serverInList": "Dieser Server ist schon in der Liste.",
   "login.cannotReach": "{origin} ist nicht erreichbar. Prüfe die Adresse oder versuche es erneut.",
   "login.notKallisti": "{origin} ist kein Kallisti-Server.",
