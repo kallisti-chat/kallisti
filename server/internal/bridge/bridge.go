@@ -86,9 +86,8 @@ type Account struct {
 
 type Bridge struct {
 	opts     Options
+	conns    *clientip.Conns
 	mu       sync.Mutex
-	active   int
-	perIP    map[string]int
 	guests   map[string]bool             // names.Key of connected guests
 	accounts map[*websocket.Conn]Account // open account connections
 	revokes  uint64                      // Revoke calls, for lookup
@@ -100,8 +99,8 @@ type Bridge struct {
 
 func New(opts Options) *Bridge {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &Bridge{opts: opts, ctx: ctx, cancel: cancel, perIP: map[string]int{}, guests: map[string]bool{},
-		accounts: map[*websocket.Conn]Account{}}
+	return &Bridge{opts: opts, ctx: ctx, cancel: cancel, conns: clientip.NewConns(opts.MaxConnections, opts.MaxPerIP),
+		guests: map[string]bool{}, accounts: map[*websocket.Conn]Account{}}
 }
 
 // Revoke closes the open account connections (code 1008) whose account ID
@@ -168,29 +167,20 @@ func (b *Bridge) Close() {
 // admit counts a new connection, or returns the HTTP status that refuses
 // it. Under the lock, so wg.Add never runs concurrently with Close's wg.Wait.
 func (b *Bridge) admit(ip string) int {
-	ip = clientip.Key(ip)
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	switch {
-	case b.closed || b.active >= b.opts.MaxConnections:
+	if b.closed {
 		return http.StatusServiceUnavailable
-	case b.perIP[ip] >= b.opts.MaxPerIP:
-		return http.StatusTooManyRequests
 	}
-	b.active++
-	b.perIP[ip]++
+	if status := b.conns.Add(ip); status != 0 {
+		return status
+	}
 	b.wg.Add(1)
 	return 0
 }
 
 func (b *Bridge) release(ip string) {
-	ip = clientip.Key(ip)
-	b.mu.Lock()
-	b.active--
-	if b.perIP[ip]--; b.perIP[ip] <= 0 {
-		delete(b.perIP, ip)
-	}
-	b.mu.Unlock()
+	b.conns.Remove(ip)
 	b.wg.Done()
 }
 
@@ -396,11 +386,7 @@ func (c *conn) keepAlive() {
 	}
 }
 
-func (b *Bridge) count() int {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.active
-}
+func (b *Bridge) count() int { return b.conns.Active() }
 
 // conn is one browser connection with its upstream.
 type conn struct {
