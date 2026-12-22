@@ -16,6 +16,7 @@ import (
 	"github.com/coder/websocket"
 	"golang.org/x/time/rate"
 
+	"kallisti.chat/server/internal/clientip"
 	"kallisti.chat/server/internal/config"
 )
 
@@ -29,6 +30,10 @@ type Handler struct {
 	Hub            *Hub
 	Redeem         func(token string) (session uint32, ok bool)
 	AllowedOrigins []string
+	// Conns limits the open connections, also those without a token yet.
+	// Nil: no limit (tests).
+	Conns             *clientip.Conns
+	TrustForwardedFor bool // for the client's address, see clientip.Of
 	// A streamer's upload (screen and camera together), at most (frames
 	// above it are dropped).
 	BytesPerSecond int
@@ -59,6 +64,14 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !config.OriginAllowed(h.AllowedOrigins, r.Header.Get("Origin")) {
 		http.Error(w, "origin not allowed", http.StatusForbidden)
 		return
+	}
+	if h.Conns != nil {
+		ip := clientip.Of(r, h.TrustForwardedFor)
+		if status := h.Conns.Add(ip); status != 0 {
+			http.Error(w, "too many connections", status)
+			return
+		}
+		defer h.Conns.Remove(ip)
 	}
 	ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{
 		InsecureSkipVerify: true, // the origin is checked above

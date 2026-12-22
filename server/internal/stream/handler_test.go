@@ -3,12 +3,15 @@ package stream
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/coder/websocket"
+
+	"kallisti.chat/server/internal/clientip"
 )
 
 func dialStream(t *testing.T, srv *httptest.Server, token string) *websocket.Conn {
@@ -117,4 +120,96 @@ func TestHandlerRefusesAPictureAboveTheLimit(t *testing.T) {
 	}
 	ws.Write(ctx, websocket.MessageText, []byte(`{"type":"start","codec":"vp8","width":1280,"height":720}`))
 	readText(t, ws, "started")
+}
+
+// dialFrom opens a connection as the proxy would for a client at ip, and
+// sends nothing. The status is the refusal's, or 101.
+func dialFrom(t *testing.T, srv *httptest.Server, ip string) (*websocket.Conn, int) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	ws, resp, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(srv.URL, "http"),
+		&websocket.DialOptions{HTTPHeader: http.Header{"X-Forwarded-For": {ip}}})
+	if resp == nil {
+		t.Fatal(err)
+	}
+	if err == nil {
+		t.Cleanup(func() { ws.CloseNow() })
+	}
+	return ws, resp.StatusCode
+}
+
+func limitedServer(t *testing.T, max, maxPerIP int) (*httptest.Server, *Tokens) {
+	t.Helper()
+	tokens := NewTokens()
+	srv := httptest.NewServer(&Handler{
+		Hub: New(&fakeVoice{channels: map[uint32]uint32{1: 5}}), Redeem: tokens.Redeem,
+		AllowedOrigins: []string{"*"}, BytesPerSecond: 1 << 20,
+		Conns: clientip.NewConns(max, maxPerIP), TrustForwardedFor: true,
+	})
+	t.Cleanup(srv.Close)
+	return srv, tokens
+}
+
+// Connections count before they send a token.
+func TestHandlerLimitsConnections(t *testing.T) {
+	srv, _ := limitedServer(t, 3, 2)
+	for _, c := range []struct {
+		ip   string
+		want int
+	}{
+		{"2001:db8:1:2::1", http.StatusSwitchingProtocols},
+		{"2001:db8:1:2::2", http.StatusSwitchingProtocols},
+		{"2001:db8:1:2::3", http.StatusTooManyRequests}, // the same /64
+		{"192.0.2.1", http.StatusSwitchingProtocols},
+		{"192.0.2.2", http.StatusServiceUnavailable}, // the total
+	} {
+		if _, got := dialFrom(t, srv, c.ip); got != c.want {
+			t.Errorf("%s: %d, want %d", c.ip, got, c.want)
+		}
+	}
+}
+
+func TestHandlerFreesThePlace(t *testing.T) {
+	auth := func(t *testing.T, ws *websocket.Conn, token string) {
+		t.Helper()
+		if err := ws.Write(context.Background(), websocket.MessageText, []byte(`{"type":"auth","token":"`+token+`"}`)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, end := range map[string]func(*testing.T, *websocket.Conn, *Tokens){
+		"close": func(t *testing.T, ws *websocket.Conn, tokens *Tokens) {
+			auth(t, ws, tokens.Issue(1))
+			readText(t, ws, "ready")
+			ws.Close(websocket.StatusNormalClosure, "")
+		},
+		"gone before the token": func(_ *testing.T, ws *websocket.Conn, _ *Tokens) { ws.CloseNow() },
+		"bad token": func(t *testing.T, ws *websocket.Conn, _ *Tokens) {
+			auth(t, ws, "nope")
+			ws.Read(context.Background()) // answers the server's close
+		},
+		// The server ends it after authTimeout.
+		"timeout": func(_ *testing.T, ws *websocket.Conn, _ *Tokens) { ws.Read(context.Background()) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			srv, tokens := limitedServer(t, 1, 1)
+			ws, status := dialFrom(t, srv, "192.0.2.1")
+			if ws == nil {
+				t.Fatalf("first: %d", status)
+			}
+			if _, status := dialFrom(t, srv, "192.0.2.1"); status != http.StatusServiceUnavailable {
+				t.Fatalf("second: %d, want 503", status)
+			}
+			end(t, ws, tokens)
+			// The handler returns a moment after the client sees the end.
+			for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+				if _, status := dialFrom(t, srv, "192.0.2.1"); status == http.StatusSwitchingProtocols {
+					return
+				} else if time.Now().After(deadline) {
+					t.Fatalf("the place is still taken: %d", status)
+				}
+			}
+		})
+	}
 }

@@ -25,6 +25,7 @@ import (
 	"kallisti.chat/server/internal/backup"
 	"kallisti.chat/server/internal/bridge"
 	"kallisti.chat/server/internal/certs"
+	"kallisti.chat/server/internal/clientip"
 	"kallisti.chat/server/internal/config"
 	"kallisti.chat/server/internal/emoji"
 	"kallisti.chat/server/internal/fedi"
@@ -336,6 +337,8 @@ func run() error {
 		mux.Handle("/api/stream", &stream.Handler{
 			Hub: builtinServer.streams, Redeem: builtinServer.streamTokens.Redeem,
 			AllowedOrigins: cfg.AllowedOrigins, BytesPerSecond: streamBytesPerSecond,
+			// Counted apart from the bridge's: a user in voice has one of each.
+			Conns: clientip.NewConns(cfg.MaxConnections, cfg.MaxPerIP), TrustForwardedFor: cfg.TrustForwardedFor,
 			Limits: func() (int, int, int) {
 				q := builtinServer.srv.QualityLimits()
 				return q.BytesPerSecond, q.MaxSide, q.MaxFps
