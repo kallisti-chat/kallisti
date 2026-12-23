@@ -347,7 +347,7 @@ func IsLocalhost(origin string) bool {
 }
 
 // BodyTimeout is how long a small request body (JSON) may take: the HTTP
-// server has only a header timeout, and a proxy may pass a slow body on
+// server has no timeout for bodies, and a proxy may pass a slow one on
 // without one.
 var BodyTimeout = 10 * time.Second
 

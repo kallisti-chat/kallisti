@@ -119,6 +119,11 @@ every 10 seconds. Use one proxy only (see `TRUST_FORWARDED_FOR` in the
 [configuration](configuration.md)). With SELinux, a confined nginx needs
 `setsebool -P httpd_can_network_connect 1` to reach port 8080.
 
+Kallisti closes an HTTP connection 3 minutes after its last request ends. Set
+a proxy that keeps unused connections to it that long or longer (Apache,
+Envoy) to less than 3 minutes. Caddy and the nginx configuration above need
+nothing.
+
 ## Ports
 
 - 80 and 443 (TCP): the proxy (80 for the certificate and the redirect).
