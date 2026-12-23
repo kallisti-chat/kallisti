@@ -27,6 +27,7 @@ import (
 	"kallisti.chat/server/internal/config"
 	"kallisti.chat/server/internal/filelink"
 	"kallisti.chat/server/internal/mediasize"
+	"kallisti.chat/server/internal/mumble"
 	"kallisti.chat/server/internal/sidecar"
 	"kallisti.chat/server/internal/store"
 	"kallisti.chat/server/internal/thumbs"
@@ -85,7 +86,7 @@ type Handler struct {
 	RedeemLogo func(token string) (author string, ok bool)
 	OnLogo     func()
 	// The same for a webhook's picture (staff): which webhook's.
-	RedeemWebhookPicture func(token string) (webhook int64, ok bool)
+	RedeemWebhookPicture func(token string) (webhook int64, by mumble.Identity, ok bool)
 	OnWebhookPicture     func(webhook int64)
 	// Previews makes previews (nil: none, see previews.go); OnPreview: an
 	// upload got one.
