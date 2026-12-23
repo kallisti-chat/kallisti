@@ -71,7 +71,7 @@ func TestRegistrationInviteAtomicUseAndRollback(t *testing.T) {
 	if _, err := s.CreateAccount(registrationAccount("taken"), now, ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddRegistrationInvite("single", RegistrationInvite{Creator: "admin", Created: now.UnixMilli(), MaxUses: 1}); err != nil {
+	if _, err := s.AddRegistrationInvite("single", RegistrationInvite{Creator: "admin", Created: now.UnixMilli(), MaxUses: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.SetInviteOnly(true); err != nil {
@@ -118,7 +118,7 @@ func TestRegistrationInviteExpiryRevocationAndSeparation(t *testing.T) {
 		if token == "expired" {
 			expires = now.UnixMilli()
 		}
-		if err := s.AddRegistrationInvite(token, RegistrationInvite{Creator: "admin", Created: now.UnixMilli(), Expires: expires, MaxUses: 2}); err != nil {
+		if _, err := s.AddRegistrationInvite(token, RegistrationInvite{Creator: "admin", Created: now.UnixMilli(), Expires: expires, MaxUses: 2}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -163,7 +163,7 @@ func TestRegistrationFederationRollbackAndLatePolicyCheck(t *testing.T) {
 	if _, err := s.CreateFediAccount(registrationAccount("late"), FediIdentity{Host: id.Host, RemoteID: "2"}, now, ""); !errors.Is(err, ErrRegistrationInvite) {
 		t.Fatalf("late signup: %v", err)
 	}
-	if err := s.AddRegistrationInvite("one", RegistrationInvite{Creator: "admin", Created: now.UnixMilli(), MaxUses: 1}); err != nil {
+	if _, err := s.AddRegistrationInvite("one", RegistrationInvite{Creator: "admin", Created: now.UnixMilli(), MaxUses: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.CreateFediAccount(registrationAccount("duplicate"), id, now, "one"); !errors.Is(err, ErrFediTaken) {
@@ -197,7 +197,7 @@ func TestRegistrationInviteStateSurvivesRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, token := range []string{"used", "revoked", "unused"} {
-		if err := s.AddRegistrationInvite(token, RegistrationInvite{Creator: "admin", Created: now.UnixMilli(), Expires: now.Add(time.Hour).UnixMilli(), MaxUses: 1}); err != nil {
+		if _, err := s.AddRegistrationInvite(token, RegistrationInvite{Creator: "admin", Created: now.UnixMilli(), Expires: now.Add(time.Hour).UnixMilli(), MaxUses: 1}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -237,18 +237,22 @@ func TestRegistrationInviteIdsAreNotReused(t *testing.T) {
 	s := open(t)
 	now := time.Now()
 	add := func(token string) int64 {
-		if err := s.AddRegistrationInvite(token, RegistrationInvite{Creator: "admin", Created: now.UnixMilli()}); err != nil {
+		id, err := s.AddRegistrationInvite(token, RegistrationInvite{Creator: "admin", Created: now.UnixMilli()})
+		if err != nil {
 			t.Fatal(err)
 		}
 		list, err := s.RegistrationInvites()
-		if err != nil || len(list) == 0 {
-			t.Fatal(list, err)
+		if err != nil || len(list) == 0 || list[0].ID != id {
+			t.Fatal(id, list, err)
 		}
 		return list[0].ID
 	}
 	old := add("old")
 	if err := s.DeleteRegistrationInvite(old); err != nil {
 		t.Fatal(err)
+	}
+	if err := s.DeleteRegistrationInvite(old); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("delete again: %v", err)
 	}
 	if id := add("new"); id == old {
 		t.Fatalf("id %d used again", id)
@@ -260,7 +264,7 @@ func TestRegistrationInviteIdsAreNotReused(t *testing.T) {
 func TestRegistrationOpenIgnoresInvite(t *testing.T) {
 	s := open(t)
 	now := time.Now()
-	if err := s.AddRegistrationInvite("valid", RegistrationInvite{Creator: "admin", Created: now.UnixMilli(), MaxUses: 1}); err != nil {
+	if _, err := s.AddRegistrationInvite("valid", RegistrationInvite{Creator: "admin", Created: now.UnixMilli(), MaxUses: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.CheckRegistration("unknown", false, now); err != nil {

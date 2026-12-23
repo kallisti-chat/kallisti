@@ -122,10 +122,10 @@ func TestWebhookPictureRequests(t *testing.T) {
 		t.Error("a file upload token")
 	}
 	token := pictureToken()
-	if got, ok := h.RedeemWebhookPictureToken(token); !ok || got != id {
+	if got, _, ok := h.RedeemWebhookPictureToken(token); !ok || got != id {
 		t.Fatalf("redeem: %d %v", got, ok)
 	}
-	if _, ok := h.RedeemWebhookPictureToken(token); ok {
+	if _, _, ok := h.RedeemWebhookPictureToken(token); ok {
 		t.Error("redeemed twice")
 	}
 	h.store.SetWebhookPicture(id, []byte("png"), clock)

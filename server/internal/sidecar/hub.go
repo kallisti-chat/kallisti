@@ -289,6 +289,7 @@ type Hub struct {
 	categories []wireCategory
 	mu         sync.Mutex
 	// One channel change at a time: store, reload and broadcast in order.
+	// Also of some settings, so that a change is told from none.
 	manageMu sync.Mutex
 	// Guest messages of this run: message id -> voice server session (see
 	// wrote).
@@ -380,8 +381,10 @@ type tokenUser struct {
 }
 
 type uploadToken struct {
-	kind    tokenKind
-	author  string
+	kind   tokenKind
+	author string
+	// Who that is, for the lines about changes by staff.
+	by      mumble.Identity
 	emoji   string         // emojiToken, userEmojiToken: its name
 	user    uint32         // userEmojiToken
 	sticker *store.Sticker // stickerToken: the sticker to add
@@ -1653,7 +1656,7 @@ func (c *Conn) issueUploadToken(id mumble.Identity, emoji string) string {
 
 // issueToken: a token for one upload by this user.
 func (c *Conn) issueToken(id mumble.Identity, t uploadToken) string {
-	t.author = id.Name
+	t.author, t.by = id.Name, id
 	user := tokenUser{registered: id.Registered, id: c.number, kind: t.kind}
 	if id.Registered {
 		user.id = uint64(id.UserID)

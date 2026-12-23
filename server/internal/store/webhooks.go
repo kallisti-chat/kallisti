@@ -118,6 +118,16 @@ func (s *Store) SetWebhookPicture(id int64, png []byte, at time.Time) (channel i
 	return webhookChannel(s.db.QueryRow(`UPDATE webhooks SET picture = ?, picture_at = ? WHERE id = ? RETURNING channel`, png, at.UnixMilli(), id))
 }
 
+// RemoveWebhookPicture says whether there was one: an upload may come at any
+// moment.
+func (s *Store) RemoveWebhookPicture(id int64) (had bool, err error) {
+	err = rowChanged(s.db.Exec(`UPDATE webhooks SET picture = NULL WHERE id = ? AND picture IS NOT NULL`, id))
+	if errors.Is(err, ErrNotFound) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 // WebhookPicture is a webhook's picture and when it was set (ErrNotFound:
 // none).
 func (s *Store) WebhookPicture(id int64) ([]byte, time.Time, error) {
