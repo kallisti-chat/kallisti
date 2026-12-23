@@ -361,7 +361,7 @@ func (s *Server) handle(conn net.Conn, o Origin, counted bool) {
 		return
 	}
 	if pending {
-		s.conns.authenticated()
+		s.conns.authenticated(o.Host)
 		pending = false
 	}
 	if h.noOpus { // as Murmur: such clients can neither talk nor hear
