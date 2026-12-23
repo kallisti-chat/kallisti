@@ -146,8 +146,29 @@ PUID=1001
 PGID=100
 ```
 
-The folder must be writable by that user. A named volume belongs to 1000;
-after a change of the ids, `chown -R` its files to the new ones.
+That user must be able to write to the folder and to the database, uploads
+and backups in it, and to read the certificates and keys. Create the folder
+first: Docker makes a missing one as root. Before you change the ids or the
+owner later, stop all services: `cert-sync` reads the ids only when it
+starts.
+
+A named volume needs no `PUID` or `PGID`: leave them out. If you want other
+ids there anyway, give the volume to them, before the first start or after
+a change of the ids. The command below also changes whatever else you mount
+under `/data`: an uploads disk at `/data/uploads` needs the same owner
+anyway; take out other mounts that must keep theirs first. With your own
+compose files after `-f`:
+
+```sh
+docker compose -f deploy/compose.yml stop
+docker compose -f deploy/compose.yml run --rm --no-deps --user 0:0 \
+  --cap-add CHOWN --cap-add DAC_OVERRIDE --entrypoint sh kallisti \
+  -c 'mkdir -p -m 700 /data/backups && chown -R 1001:100 /data'
+```
+
+(`1001:100` are `PUID` and `PGID` from `deploy/.env`; without them it is
+`1000:1000`. The `mkdir` is needed: Docker gives an empty volume back to
+1000.) Then start all services again with `up -d`.
 
 The image includes ffmpeg for video thumbnails and picture previews (about
 110 MB of the image; `MEDIA_PREVIEWS=0` turns them off). It works with the
