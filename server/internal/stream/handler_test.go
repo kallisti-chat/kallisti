@@ -52,8 +52,8 @@ func TestHandlerForwardsFrames(t *testing.T) {
 	tokens := NewTokens()
 	srv := httptest.NewServer(&Handler{Hub: hub, Redeem: tokens.Redeem, AllowedOrigins: []string{"*"}, BytesPerSecond: 1 << 20})
 	defer srv.Close()
-	streamer := dialStream(t, srv, tokens.Issue(1))
-	viewer := dialStream(t, srv, tokens.Issue(2))
+	streamer := dialStream(t, srv, tokens.Issue(guest(1)))
+	viewer := dialStream(t, srv, tokens.Issue(guest(2)))
 	ctx := context.Background()
 	streamer.Write(ctx, websocket.MessageText, []byte(`{"type":"start","codec":"vp8","width":640,"height":360}`))
 	readText(t, streamer, "started")
@@ -95,7 +95,7 @@ func TestHandlerDynamicLimits(t *testing.T) {
 		},
 	})
 	defer srv.Close()
-	ws := dialStream(t, srv, tokens.Issue(1))
+	ws := dialStream(t, srv, tokens.Issue(guest(1)))
 	ready := readText(t, ws, "ready")
 	limits, ok := ready["limits"].(map[string]any)
 	if !ok || limits["bytesPerSecond"] != float64(2_000_000) || limits["maxSide"] != float64(1080) || limits["maxFps"] != float64(30) {
@@ -112,7 +112,7 @@ func TestHandlerRefusesAPictureAboveTheLimit(t *testing.T) {
 		Limits: func() (int, int, int) { return 1 << 20, 1280, 30 },
 	})
 	defer srv.Close()
-	ws := dialStream(t, srv, tokens.Issue(1))
+	ws := dialStream(t, srv, tokens.Issue(guest(1)))
 	ctx := context.Background()
 	ws.Write(ctx, websocket.MessageText, []byte(`{"type":"start","codec":"vp8","width":1920,"height":1080}`))
 	if m := readText(t, ws, "error"); !strings.Contains(m["message"].(string), "1280") {
@@ -179,7 +179,7 @@ func TestHandlerFreesThePlace(t *testing.T) {
 	}
 	for name, end := range map[string]func(*testing.T, *websocket.Conn, *Tokens){
 		"close": func(t *testing.T, ws *websocket.Conn, tokens *Tokens) {
-			auth(t, ws, tokens.Issue(1))
+			auth(t, ws, tokens.Issue(guest(1)))
 			readText(t, ws, "ready")
 			ws.Close(websocket.StatusNormalClosure, "")
 		},

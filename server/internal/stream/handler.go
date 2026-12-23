@@ -2,15 +2,12 @@ package stream
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"slices"
-	"sync"
 	"time"
 
 	"github.com/coder/websocket"
@@ -18,6 +15,8 @@ import (
 
 	"kallisti.chat/server/internal/clientip"
 	"kallisti.chat/server/internal/config"
+	"kallisti.chat/server/internal/mumble"
+	"kallisti.chat/server/internal/onetime"
 )
 
 // Handler serves /api/stream: a WebSocket per voice session, separate from
@@ -286,46 +285,32 @@ func (c *conn) write(ctx context.Context, ws *websocket.Conn) {
 // Tokens are single-use, short-lived stream tokens for voice sessions,
 // issued over the authenticated voice connection (the sidecar).
 type Tokens struct {
-	mu     sync.Mutex
-	tokens map[string]token
-	now    func() time.Time
+	open *onetime.Tokens[tokenUser, uint32] // value: the session
 }
 
-type token struct {
-	session uint32
-	expires time.Time
+// tokenUser: whose open tokens count together: registered users by id,
+// guests by session (the built-in server never reuses one).
+type tokenUser struct {
+	registered bool
+	id         uint32
 }
 
 const tokenLifetime = time.Minute
 
-func NewTokens() *Tokens { return &Tokens{tokens: map[string]token{}, now: time.Now} }
-
-func (t *Tokens) Issue(session uint32) string {
-	b := make([]byte, 24)
-	rand.Read(b)
-	s := hex.EncodeToString(b)
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	now := t.now()
-	for k, v := range t.tokens {
-		if now.After(v.expires) {
-			delete(t.tokens, k)
-		}
-	}
-	t.tokens[s] = token{session: session, expires: now.Add(tokenLifetime)}
-	return s
+func NewTokens() *Tokens {
+	return &Tokens{open: onetime.New[tokenUser, uint32](tokenLifetime, time.Now)}
 }
 
-func (t *Tokens) Redeem(s string) (uint32, bool) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	v, ok := t.tokens[s]
-	delete(t.tokens, s)
-	if !ok || t.now().After(v.expires) {
-		return 0, false
+func (t *Tokens) Issue(id mumble.Identity) string {
+	user := tokenUser{registered: id.Registered, id: id.Session}
+	if id.Registered {
+		user.id = id.UserID
 	}
-	return v.session, true
+	return t.open.Issue(user, id.Session)
 }
+
+// Redeem returns the session a token was issued to.
+func (t *Tokens) Redeem(s string) (uint32, bool) { return t.open.Redeem(s, nil) }
 
 // start: Hub.Start within the admins' largest side (see Limits).
 func (h *Handler) start(session uint32, c Config) error {
