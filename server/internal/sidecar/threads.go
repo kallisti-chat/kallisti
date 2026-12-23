@@ -2,6 +2,7 @@ package sidecar
 
 import (
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
@@ -297,6 +298,7 @@ func (c *Conn) threadRequest(id mumble.Identity, req request) {
 			c.sendError("cannot delete the thread")
 			return
 		}
+		stafflog.Change(id, "delete-thread", fmt.Sprintf("thread:%d", t.ID), "channel", t.Parent)
 		h.deleteFiles(keys...)
 		h.sendTo(ch, map[string]any{"type": "thread-deleted", "channel": t.Parent, "id": t.ID})
 		for _, user := range followers {
