@@ -59,7 +59,7 @@ docker compose -f deploy/compose.yml up -d --remove-orphans
 
 For the built-in Mumble server when public port 80 cannot be opened, add
 `deploy/compose.dns01.yml` on top of `deploy/compose.yml` with Docker Compose
-2.24.4 or later (`!override` is required). It builds Caddy 2.11.7 with the
+2.24.4 or later (`!override` is required). It builds Caddy with the
 Cloudflare DNS plugin, obtains the same certificate through
 DNS-01, and keeps HTTPS 443, native Mumble TCP/UDP 64738, WHIP UDP 8189,
 certificate sync, and the `deploy_` volumes. It does not publish HTTP port 80;
@@ -99,14 +99,33 @@ building from the source; updates are then `pull` and `up -d`, without a
 new checkout (only the `deploy/` files and `deploy/.env` are needed):
 
 ```sh
+docker compose -f deploy/compose.yml -f deploy/compose.published.yml pull
 docker compose -f deploy/compose.yml -f deploy/compose.published.yml up -d --remove-orphans
 ```
 
-- `KALLISTI_TAG` in `deploy/.env` picks the version: `latest` (the newest
-  release, the default), a version such as `0.10.1`, or `edge` (the main
-  branch, untested between releases).
+- `KALLISTI_TAG` in `deploy/.env` picks the version of both images: `latest`
+  (the newest release, the default), a version such as `0.16.0`, or `edge`
+  (the main branch, untested between releases). Better name a version: it
+  does not follow new releases by itself.
 - The same file goes on top of `compose.dns01.yml` or
   `compose.behind-proxy.yml`.
+
+To check that an image was built by this repository's workflow, use the
+[GitHub CLI](https://cli.github.com) (2.102.0 or later), logged in with
+`gh auth login`, after `pull` and before `up -d`. Put your version in place
+of `latest`:
+
+```sh
+gh attestation verify oci://ghcr.io/kallisti-chat/kallisti:latest \
+  --repo kallisti-chat/kallisti \
+  --signer-workflow kallisti-chat/kallisti/.github/workflows/image.yml
+```
+
+The same works for `kallisti-cert-sync`. `pull` must end without an error:
+`up -d` builds that image from the source when it is missing.
+
+Images up to 0.16.0 have no attestation, so the check fails for them, and
+for `latest` until a newer release is out.
 
 ## In front of an existing Murmur
 
