@@ -50,6 +50,9 @@ docker compose -f deploy/compose.yml -f deploy/compose.published.yml pull
 docker compose -f deploy/compose.yml -f deploy/compose.published.yml up -d --remove-orphans
 ```
 
+This updates the images only. When the upgrade notes name a change of the
+Compose files, update the files in `deploy/` first.
+
 ## Without containers
 
 Build as in [installing](install-binary.md#build), then on the server, from
@@ -89,6 +92,32 @@ database.
 
 Newest first. Each migration runs once, at the first start of a version
 that has it.
+
+### 2026-12-23
+
+- **Compose with Caddy**: `cert-sync` now has a volume of its own,
+  `mumble-certs`, and no longer sees Kallisti's data. This is a change of
+  the Compose files: update them too (`git pull`, or fetch the `deploy/`
+  files again), also with the published images, and keep your `.env` and
+  overrides. There is nothing to move: `cert-sync` copies the certificate
+  from Caddy again. Start all services (`up -d` without a service name).
+  Until the copy is there, usually a few seconds after the start, Mumble
+  clients get Kallisti's self-signed certificate and may ask about it.
+  - Does your `.env` or override set `MUMBLE_CERT_FILE` or
+    `MUMBLE_KEY_FILE` to `cert-sync`'s old copy in
+    `/data/mumble-tls/current`? Remove it. For a certificate of your own
+    in that folder, set both to its files.
+  - With your own changes to the Compose file, or an override: remove
+    `cert-sync`'s mount at `/app-data`, and set the app's user with `PUID`
+    and `PGID`. With only `user:`, Mumble stays on the self-signed
+    certificate. A file that `extends` the `kallisti` service needs
+    `mumble-certs:` under `volumes:`.
+  - The old copy, with its key, stays in the data volume. To remove it once
+    Mumble has the new one (not with a certificate of your own there):
+
+    ```sh
+    docker compose -f deploy/compose.yml exec kallisti rm -rf /data/mumble-tls
+    ```
 
 ### 2026-12-05
 
