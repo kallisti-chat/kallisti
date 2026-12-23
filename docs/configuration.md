@@ -36,7 +36,9 @@ brackets.
   their IP and the HTTPS indication. The supplied Compose and Kubernetes
   configurations already enable trust; check network access to the app port
   separately, including access from other pods in Kubernetes.
-- `MAX_CONNECTIONS` (100) and `MAX_CONNECTIONS_PER_IP` (10): web connections. Per-address limits
+- `MAX_CONNECTIONS` (100) and `MAX_CONNECTIONS_PER_IP` (10): web connections.
+  Connections for screen shares and cameras (`/api/stream`) are counted
+  separately, with the same two limits. Per-address limits
   (also login attempts) count an IPv6 /64 as one address: devices on one
   network that share a /64 share the limit.
 - `DB_PATH` (`kallisti.db`): the SQLite database.
