@@ -12,6 +12,8 @@
 
 All three containers run as UID 1000 with read-only root filesystems. Caddy alone adds `NET_BIND_SERVICE` to bind 80/443; the copier reads Caddy's private store from a read-only mount and writes the app claim. The app never mounts the Caddy claim. Caddy sets security headers, compresses traffic, limits uploads to 11 MB and keeps access logs off because file URLs contain bearer keys. The copier validates the name, remaining validity and matching key every minute, then switches both files together. Kallisti uses its saved self-signed certificate until Caddy issues a valid one.
 
+The chart sets `LISTEN_ADDR=127.0.0.1`: only containers in the pod reach the app's port 8080, so other pods cannot choose their own `X-Forwarded-For`. The app's probes therefore run `wget` inside its container, and Caddy's do the same against its admin API on `127.0.0.1:2019`: your own images need a `wget` with BusyBox's options, and a changed Caddyfile must keep that API on. Kallisti 0.16.0 and older, including the chart's default images, ignore `LISTEN_ADDR` and still answer on the pod's address. With those, add a NetworkPolicy that lets only TCP 80, 443 and 64738 and UDP 64738 into the pod; the cluster's network plugin must enforce it, and no other policy may allow 8080 (policies add up).
+
 ## Prepare and check
 
 Create a private values file outside this repository based on `chart/values.yaml` and fill every required field. The chart does not install a backup controller, registry or load balancer. Confirm the DNS name, image digests, storage class and actual capacity, backup destination and measured CPU/memory needs before setting `backup.confirmed=true`.
@@ -32,7 +34,7 @@ helm template kallisti deploy/kubernetes/chart -n <namespace> -f /secure/path/ka
 helm upgrade --install kallisti deploy/kubernetes/chart -n <namespace> --create-namespace -f /secure/path/kallisti-values.yaml
 ```
 
-When upgrading an existing release, update any explicit `images.app` and `images.certSync` values to `0.15.0` (or the matching digests). Values in your private file or retained with `--reuse-values` override the new chart defaults. Take and export a pre-upgrade backup as described in the [deployment guide](../../docs/deploy/kubernetes.md#updates-and-rollback).
+When upgrading an existing release, update any explicit `images.app` and `images.certSync` values to `0.15.0` (or the matching digests); that version ignores `LISTEN_ADDR` and needs the NetworkPolicy [described above](#cluster-requirements). Values in your private file or retained with `--reuse-values` override the new chart defaults. Take and export a pre-upgrade backup as described in the [deployment guide](../../docs/deploy/kubernetes.md#updates-and-rollback).
 
 ## Optional separate uploads PVC
 

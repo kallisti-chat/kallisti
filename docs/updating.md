@@ -90,6 +90,16 @@ database.
 Newest first. Each migration runs once, at the first start of a version
 that has it.
 
+### 2026-12-23
+
+- **`LISTEN_ADDR`** (new): the address of the web port. Without containers
+  and with the proxy on the same host, add `LISTEN_ADDR=127.0.0.1` to
+  `/etc/kallisti.env` yourself
+  ([how](install-binary.md#https-with-caddy)). Without it nothing changes.
+  The Kubernetes chart sets it: with an image that knows it, port 8080 no
+  longer answers outside the pod. An older version ignores the setting:
+  block port 8080 in the firewall before you go back to one.
+
 ### 2026-12-05
 
 - **Compose, only with `PUID=0`**: the app container now runs without

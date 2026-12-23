@@ -50,6 +50,9 @@ spec:
               value: "1"
             {{- end }}
             {{- end }}
+            # Only Caddy, in the same pod, reaches the app; the probes run inside it.
+            - name: LISTEN_ADDR
+              value: "127.0.0.1"
             - name: ALLOWED_ORIGINS
               value: {{ printf "https://%s" .Values.host | quote }}
             - name: TRUST_FORWARDED_FOR
@@ -82,23 +85,22 @@ spec:
               containerPort: 64738
               protocol: UDP
           startupProbe:
-            httpGet:
-              path: /healthz
-              port: web
+            exec:
+              command: [wget, -q, -Y, "off", -T, "4", -O, /dev/null, "http://127.0.0.1:8080/healthz"]
             periodSeconds: 10
+            timeoutSeconds: 5
             failureThreshold: 30
           readinessProbe:
-            httpGet:
-              path: /healthz
-              port: web
+            exec:
+              command: [wget, -q, -Y, "off", -T, "4", -O, /dev/null, "http://127.0.0.1:8080/healthz"]
             periodSeconds: 10
-            timeoutSeconds: 3
+            timeoutSeconds: 5
           # Not /healthz: a busy database must not restart the pod.
           livenessProbe:
-            httpGet:
-              path: /
-              port: web
+            exec:
+              command: [wget, -q, -Y, "off", -T, "4", -O, /dev/null, "http://127.0.0.1:8080/"]
             periodSeconds: 30
+            timeoutSeconds: 5
           resources:
             {{- toYaml .Values.resources.app | nindent 12 }}
           volumeMounts:
@@ -130,16 +132,18 @@ spec:
             - name: https
               containerPort: 443
               protocol: TCP
+          # Caddy's admin API: port 80 redirects to HTTPS, where a probe by the
+          # pod's address fails, and the first certificate needs a ready pod.
           readinessProbe:
-            httpGet:
-              path: /
-              port: http
+            exec:
+              command: [wget, -q, -Y, "off", -T, "4", -O, /dev/null, "http://127.0.0.1:2019/config/"]
             periodSeconds: 10
+            timeoutSeconds: 5
           livenessProbe:
-            httpGet:
-              path: /
-              port: http
+            exec:
+              command: [wget, -q, -Y, "off", -T, "4", -O, /dev/null, "http://127.0.0.1:2019/config/"]
             periodSeconds: 30
+            timeoutSeconds: 5
           resources:
             {{- toYaml .Values.resources.caddy | nindent 12 }}
           volumeMounts:

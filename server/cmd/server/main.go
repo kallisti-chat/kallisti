@@ -362,9 +362,9 @@ func run() error {
 	// /ws goes to the bridge, everything else to the web app.
 	mux.Handle("/", site.New(b, cfg.WebDir, brand))
 
-	ln, err := net.Listen("tcp", fmt.Sprintf(":%d", cfg.ListenPort))
+	ln, err := listen(cfg)
 	if err != nil {
-		return fmt.Errorf("cannot listen on port %d: %w", cfg.ListenPort, err)
+		return err
 	}
 	srv := &http.Server{Handler: nosniff(mux), ReadHeaderTimeout: 10 * time.Second}
 	slog.Info("server running", "listen", ln.Addr().String(), "mumble", upstream,
@@ -392,6 +392,16 @@ func run() error {
 		return err
 	}
 	return nil
+}
+
+// listen opens the web listener: on every address, or only on LISTEN_ADDR.
+func listen(cfg config.Config) (net.Listener, error) {
+	addr := net.JoinHostPort(cfg.ListenAddr, strconv.Itoa(cfg.ListenPort))
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		return nil, fmt.Errorf("cannot listen on %s: %w", addr, err)
+	}
+	return ln, nil
 }
 
 // Push workers, and pushes that may wait for one (more are dropped).

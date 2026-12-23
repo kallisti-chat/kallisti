@@ -51,6 +51,7 @@ BACKUP_DIR=/var/lib/kallisti/backups
 MUMBLE_CERT_FILE=/var/lib/kallisti/mumble-tls/current/mumble.crt
 MUMBLE_KEY_FILE=/var/lib/kallisti/mumble-tls/current/mumble.key
 LISTEN_PORT=8080
+LISTEN_ADDR=127.0.0.1
 MUMBLED_SUPERUSER_PASSWORD=choose-a-long-password
 ```
 
@@ -88,8 +89,14 @@ Caddy gets the certificate by itself. Its configuration adds HTTPS security
 headers and limits uploads to 11 MB (for the default 10 MB file limit). If
 you increase `UPLOAD_MAX_MB`, also increase the limit in the Caddyfile.
 WebSockets (the voice and chat connection) pass through without extra
-settings. Kallisti listens on all addresses: block port 8080 in the
-firewall, so only the proxy reaches it.
+settings.
+
+With `LISTEN_ADDR=127.0.0.1`, as in the file above, port 8080 answers only on
+this host. An `/etc/kallisti.env` from before does not get the line by
+itself: add it after the update, then `systemctl restart kallisti`. In the
+proxy, write `127.0.0.1`, not `localhost`, which can also mean `::1`. If the
+proxy is on another host, leave `LISTEN_ADDR` out (or set this host's private
+address) and block port 8080 in the firewall for all but the proxy.
 
 Kallisti needs its own (sub)domain: it cannot run under a path such as
 `example.org/chat`.
@@ -127,7 +134,7 @@ every 10 seconds. Use one proxy only (see `TRUST_FORWARDED_FOR` in the
   only": Cloudflare does not pass it.
 - 8189 (UDP), if `WHIP_UDP_PORT=8189` is set: streams from OBS (see
   [configuration](configuration.md#streams-from-obs-whip)).
-- 8080: only for the proxy.
+- 8080: only for the proxy ([see above](#https-with-caddy)).
 
 ## The Mumble port
 
