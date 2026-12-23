@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"testing"
 
+	"kallisti.chat/server/internal/mumble"
 	"kallisti.chat/server/internal/store"
 )
 
@@ -17,7 +18,7 @@ func setupLogo(t *testing.T) (*httptest.Server, *store.Store, *int) {
 	t.Helper()
 	_, s, h := setupHandler(t, 1<<20)
 	changes := 0
-	h.RedeemLogo = func(token string) (string, bool) { return "admin", token == "good" }
+	h.RedeemLogo = func(token string) (mumble.Identity, bool) { return mumble.Identity{Name: "admin"}, token == "good" }
 	h.OnLogo = func() { changes++ }
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)

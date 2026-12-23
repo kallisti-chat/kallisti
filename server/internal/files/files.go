@@ -73,17 +73,18 @@ type Handler struct {
 	Redeem func(token string) (string, bool)
 	// RedeemEmoji checks a custom emoji upload token: who adds which
 	// emoji. OnEmoji: one was added.
-	RedeemEmoji func(token string) (author, name string, ok bool)
+	RedeemEmoji func(token string) (by mumble.Identity, name string, ok bool)
 	OnEmoji     func()
 	// The same for personal emoji: whose and which, and whose changed.
 	RedeemUserEmoji func(token string) (user uint32, name string, ok bool)
 	OnUserEmoji     func(user uint32)
-	// The same for stickers: the sticker a token adds (with its author).
-	RedeemSticker func(token string) (store.Sticker, bool)
+	// The same for stickers: the sticker a token adds (with its author),
+	// and who adds it.
+	RedeemSticker func(token string) (store.Sticker, mumble.Identity, bool)
 	OnSticker     func()
 	// RedeemLogo checks a logo upload token (admins): who uploads it.
 	// OnLogo: the logo changed.
-	RedeemLogo func(token string) (author string, ok bool)
+	RedeemLogo func(token string) (by mumble.Identity, ok bool)
 	OnLogo     func()
 	// The same for a webhook's picture (staff): which webhook's.
 	RedeemWebhookPicture func(token string) (webhook int64, by mumble.Identity, ok bool)

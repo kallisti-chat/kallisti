@@ -77,11 +77,11 @@ func TestStickerTokensAreForManagers(t *testing.T) {
 		t.Fatalf("got %v", m)
 	}
 	// For one sticker upload, not for emoji or files.
-	st, ok := h.RedeemStickerToken(token)
+	st, _, ok := h.RedeemStickerToken(token)
 	if !ok || st.Author != "admin" || st.Name != "wave" || st.Description != "Hello" || st.Emoji != "👋" || st.Pack != "greetings" {
 		t.Fatalf("redeem: %+v %v", st, ok)
 	}
-	if _, ok := h.RedeemStickerToken(token); ok {
+	if _, _, ok := h.RedeemStickerToken(token); ok {
 		t.Fatal("redeemed twice")
 	}
 	admin.Handle([]byte(`{"type":"sticker-token","name":"wave"}`))
@@ -94,7 +94,7 @@ func TestStickerTokensAreForManagers(t *testing.T) {
 		t.Fatal("a sticker token uploaded a file")
 	}
 	admin.Handle([]byte(`{"type":"emoji-token","name":"party"}`))
-	if _, ok := h.RedeemStickerToken(next(t, admin)["token"].(string)); ok {
+	if _, _, ok := h.RedeemStickerToken(next(t, admin)["token"].(string)); ok {
 		t.Fatal("an emoji token added a sticker")
 	}
 }

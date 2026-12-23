@@ -4,9 +4,11 @@ import (
 	"errors"
 	"html"
 	"log/slog"
+	"reflect"
 	"time"
 
 	"kallisti.chat/server/internal/msgrules"
+	"kallisti.chat/server/internal/stafflog"
 )
 
 // Message rules (Kallisti, not Mumble): blocked words and link domains,
@@ -27,11 +29,14 @@ func (s *Server) MessageRules(actor uint32) (msgrules.Rules, error) {
 
 // SetMessageRules checks, saves and returns new rules (admins only).
 func (s *Server) SetMessageRules(actor uint32, r msgrules.Rules) (msgrules.Rules, error) {
+	var line stafflog.Line
+	defer line.Write()
 	s.saveMu.Lock()
 	defer s.saveMu.Unlock()
 	s.mu.Lock()
 	u := s.state.Users[actor]
 	admin := u != nil && s.isAdmin(u)
+	by, old := u.identity(), s.rules
 	s.mu.Unlock()
 	if !admin {
 		return msgrules.Rules{}, errors.New("only admins change the message rules")
@@ -51,6 +56,12 @@ func (s *Server) SetMessageRules(actor uint32, r msgrules.Rules) (msgrules.Rules
 	s.mu.Lock()
 	s.rules, s.compiled = r, c
 	s.mu.Unlock()
+	// The rules as loaded have nil where new ones have empty lists.
+	if was, _ := msgrules.Normalize(old); !reflect.DeepEqual(was, r) {
+		// How many, never which.
+		line.Set(by, "set-message-rules", "server", "new_minutes", r.NewMinutes,
+			"words", len(r.Words), "domains", len(r.Domains), "replacements", len(r.Replacements))
+	}
 	return r, nil
 }
 
