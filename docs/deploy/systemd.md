@@ -19,6 +19,8 @@ journalctl -u kallisti -u kallisti-certificate.service -n 100
 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 ```
 
+The app's journal also has a line for each change by staff: see [what the server logs about staff changes](../configuration.md#what-the-server-logs-about-staff-changes).
+
 The default Caddy storage path in the unit is `/var/lib/caddy/.local/share/caddy`. Override `CADDY_DATA_DIR` in `/etc/kallisti-cert.env` if the Caddy package uses another path; do not make its private key readable by the `kallisti` user. The timer needs the `kallisti` data directory to exist, so start the main service first. Only root should edit the root-owned script or units.
 
 ## Updates and recovery
