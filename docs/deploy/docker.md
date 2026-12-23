@@ -31,6 +31,8 @@ docker compose -f deploy/compose.yml ps
 docker compose -f deploy/compose.yml logs --tail=100 kallisti caddy cert-sync
 ```
 
+The app's log also has a line for each change by staff: see [what the server logs about staff changes](../configuration.md#what-the-server-logs-about-staff-changes).
+
 Run `sh tests/deploy/cert-sync.sh` from the repository root to check certificate validation, renewal and interruption with synthetic certificates; it needs Docker and OpenSSL. For DNS-01, run `sh tests/deploy/dns01.sh` to build the custom Caddy image and check Compose topology, the Cloudflare plugin and Caddyfile with a synthetic token. Neither check proves public ACME issuance.
 
 The app container's healthcheck fetches `/healthz`: it answers `ok` (200) while the database answers, and 503 when it does not. Use the same path for your own monitoring. In Kubernetes the startup and readiness probes use it; the liveness probe stays on `/`, so that a busy database does not restart the pod.
