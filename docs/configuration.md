@@ -136,7 +136,11 @@ Used unless `MUMBLE_HOST` is set.
 - `SERVER_NAME` (`Kallisti`), `MUMBLE_WELCOME` (the welcome text).
 - `MUMBLE_PASSWORD`: a server password for guests. With it, saved avatars
   are not served to everyone (the server is private).
-- `MUMBLE_MAX_USERS` (100), `MUMBLE_MAX_PER_IP` (no limit).
+- `MUMBLE_MAX_USERS` (100).
+- `MUMBLE_MAX_PER_IP` (no limit): connections to the Mumble port per address
+  (an IPv6 /64 counts as one), logged in or not. Web clients do not count.
+  Connections that are still logging in are always limited, to 50 per
+  address and 500 in all, and each has 10 s to send its login.
 - `MUMBLED_SUPERUSER_PASSWORD`: sets SuperUser's password at the start
   (unset: the password from an earlier start stays).
 - `CERT_DIR` (the folder of `DB_PATH`): the self-signed server certificate,
