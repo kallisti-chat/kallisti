@@ -127,7 +127,7 @@ export default {
   "login.serverUnread": "{name}, unread messages",
   "login.addServer": "Add a server",
   // Adding a server (AddServerDialog)
-  "login.addServerHint": "Any Kallisti server: with your account here, or one you have there.",
+  "login.addServerHint": "Add another Kallisti server. Sign in there with your account from this server, or with an account you have on that server.",
   "login.serverInList": "This server is already in the list.",
   "login.cannotReach": "Cannot reach {origin}. Check the address, or try again.",
   "login.notKallisti": "{origin} is not a Kallisti server.",
