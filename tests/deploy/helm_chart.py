@@ -172,5 +172,25 @@ class PrivateRoomMediaTest(unittest.TestCase):
         self.assertIn("experimentalPrivateRoomMedia", rendered.stderr)
 
 
+class CaddyProbesTest(unittest.TestCase):
+    # Not httpGet on port 80: the kubelet follows the redirect to HTTPS on
+    # the pod's address, which has no certificate.
+    def test_caddy_probes_do_not_need_a_certificate(self):
+        rendered = template()
+        self.assertEqual(rendered.returncode, 0, rendered.stderr)
+        deployment = next(item for item in yaml.safe_load_all(rendered.stdout)
+                          if item["kind"] == "Deployment")
+        caddy = next(c for c in deployment["spec"]["template"]["spec"]["containers"]
+                     if c["name"] == "caddy")
+        for name in ("readinessProbe", "livenessProbe"):
+            with self.subTest(probe=name):
+                probe = caddy[name]
+                self.assertNotIn("httpGet", probe)
+                self.assertEqual(probe["exec"]["command"],
+                                 ["wget", "-q", "-Y", "off", "-T", "4", "-O", "/dev/null",
+                                  "http://127.0.0.1:2019/config/"])
+                self.assertGreater(probe["timeoutSeconds"], 4)
+
+
 if __name__ == "__main__":
     unittest.main()

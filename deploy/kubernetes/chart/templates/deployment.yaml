@@ -130,16 +130,18 @@ spec:
             - name: https
               containerPort: 443
               protocol: TCP
+          # Caddy's admin API: port 80 redirects to HTTPS, where a probe by the
+          # pod's address fails, and the first certificate needs a ready pod.
           readinessProbe:
-            httpGet:
-              path: /
-              port: http
+            exec:
+              command: [wget, -q, -Y, "off", -T, "4", -O, /dev/null, "http://127.0.0.1:2019/config/"]
             periodSeconds: 10
+            timeoutSeconds: 5
           livenessProbe:
-            httpGet:
-              path: /
-              port: http
+            exec:
+              command: [wget, -q, -Y, "off", -T, "4", -O, /dev/null, "http://127.0.0.1:2019/config/"]
             periodSeconds: 30
+            timeoutSeconds: 5
           resources:
             {{- toYaml .Values.resources.caddy | nindent 12 }}
           volumeMounts:
