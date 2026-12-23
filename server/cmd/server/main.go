@@ -153,6 +153,7 @@ func run() error {
 		Dir:                  cfg.UploadDir,
 		MaxBytes:             cfg.UploadMaxBytes,
 		QuotaBytes:           cfg.UploadQuotaBytes,
+		FreeSpace:            files.FreeSpace,
 		Now:                  time.Now,
 		Redeem:               hub.RedeemUploadToken,
 		RedeemEmoji:          hub.RedeemEmojiToken,
