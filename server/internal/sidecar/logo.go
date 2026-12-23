@@ -1,9 +1,12 @@
 package sidecar
 
 import (
+	"errors"
 	"log/slog"
 
 	"kallisti.chat/server/internal/mumble"
+	"kallisti.chat/server/internal/stafflog"
+	"kallisti.chat/server/internal/store"
 )
 
 // The server's logo (admins): a token for one upload (files.Handler makes
@@ -26,18 +29,22 @@ func (c *Conn) logoToken(id mumble.Identity) {
 
 // RedeemLogoToken returns who may upload a logo with a token (once,
 // before it expires).
-func (h *Hub) RedeemLogoToken(token string) (author string, ok bool) {
+func (h *Hub) RedeemLogoToken(token string) (by mumble.Identity, ok bool) {
 	t, ok := h.redeem(token, logoToken)
-	return t.author, ok
+	return t.by, ok
 }
 
 func (c *Conn) removeLogo(id mumble.Identity) {
 	if !c.mayChangeLogo(id) {
 		return
 	}
-	if err := c.hub.store.DeleteLogo(); err != nil {
+	switch err := c.hub.store.DeleteLogo(); {
+	case errors.Is(err, store.ErrNotFound): // there was none
+	case err != nil:
 		c.manageError("cannot remove the logo")
 		return
+	default:
+		stafflog.Change(id, "remove-logo", "server")
 	}
 	c.hub.LogoChanged()
 }

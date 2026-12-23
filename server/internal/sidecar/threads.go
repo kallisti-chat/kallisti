@@ -10,6 +10,7 @@ import (
 
 	"kallisti.chat/server/internal/mumble"
 	"kallisti.chat/server/internal/names"
+	"kallisti.chat/server/internal/stafflog"
 	"kallisti.chat/server/internal/store"
 )
 
@@ -210,9 +211,18 @@ func (c *Conn) threadRequest(id mumble.Identity, req request) {
 		case !slices.Contains(threadArchives, req.Seconds):
 			c.manageError("invalid archive time")
 		default:
-			if err := h.store.SetThreadArchiveAfter(time.Duration(req.Seconds) * time.Second); err != nil {
+			after := time.Duration(req.Seconds) * time.Second
+			var line stafflog.Line
+			defer line.Write()
+			h.manageMu.Lock()
+			defer h.manageMu.Unlock()
+			was, unknown := h.store.ThreadArchiveAfter()
+			if err := h.store.SetThreadArchiveAfter(after); err != nil {
 				c.manageError("cannot change the setting")
 				return
+			}
+			if unknown != nil || was != after {
+				line.Set(id, "set-thread-archive", "server", "duration", stafflog.Duration(after))
 			}
 			h.broadcast(map[string]any{"type": "thread-archive", "seconds": req.Seconds})
 		}

@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"kallisti.chat/server/internal/names"
+	"kallisti.chat/server/internal/stafflog"
 )
 
 // Guests read only (Kallisti, not Mumble): a saved server setting, changed
@@ -25,11 +26,14 @@ func (s *Server) GuestsReadOnly() bool {
 
 // SetGuestsReadOnly changes the setting (admins only) and saves it.
 func (s *Server) SetGuestsReadOnly(actor uint32, on bool) error {
+	var line stafflog.Line
+	defer line.Write()
 	s.saveMu.Lock()
 	defer s.saveMu.Unlock()
 	s.mu.Lock()
 	u := s.state.Users[actor]
 	admin := u != nil && s.isAdmin(u)
+	by, old := u.identity(), s.state.GuestsReadOnly
 	s.mu.Unlock()
 	if !admin {
 		return errors.New("only admins change this setting")
@@ -38,6 +42,9 @@ func (s *Server) SetGuestsReadOnly(actor uint32, on bool) error {
 		if err := s.cfg.DB.SetGuestsReadOnly(on); err != nil {
 			return err
 		}
+	}
+	if old != on {
+		line.Set(by, "set-guests-read-only", "server", "on", on)
 	}
 	s.mu.Lock()
 	s.state.GuestsReadOnly = on

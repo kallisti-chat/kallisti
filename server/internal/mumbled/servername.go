@@ -10,6 +10,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"kallisti.chat/server/internal/mumble/pb"
+	"kallisti.chat/server/internal/stafflog"
 )
 
 // ServerName is the root channel's name: an admin's (SetServerName), else
@@ -27,11 +28,14 @@ func (s *Server) SetServerName(actor uint32, name string) (string, error) {
 	if err := validServerName(name); err != nil {
 		return "", err
 	}
+	var line stafflog.Line
+	defer line.Write()
 	s.saveMu.Lock()
 	defer s.saveMu.Unlock()
 	s.mu.Lock()
 	u := s.state.Users[actor]
 	admin := u != nil && s.isAdmin(u)
+	by, old := u.identity(), s.state.Channels[0].Name
 	s.mu.Unlock()
 	if !admin {
 		return "", errors.New("only admins change this setting")
@@ -43,6 +47,9 @@ func (s *Server) SetServerName(actor uint32, name string) (string, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if old != name {
+		line.Set(by, "set-server-name", "server", "name", name)
+	}
 	s.state.Channels[0].Name = name
 	s.sendChannelLocked(&pb.ChannelState{ChannelId: proto.Uint32(0), Name: proto.String(name)})
 	return name, nil

@@ -14,6 +14,7 @@ import (
 
 	"kallisti.chat/server/internal/imagesize"
 	"kallisti.chat/server/internal/sidecar"
+	"kallisti.chat/server/internal/stafflog"
 	"kallisti.chat/server/internal/store"
 )
 
@@ -63,7 +64,7 @@ func readInlineImage(w http.ResponseWriter, r *http.Request, max int, what strin
 // uploadEmoji stores a custom emoji (POST /api/emoji): the token (from the
 // sidecar, for admins and moderators) names it; the body is the image.
 func (h *Handler) uploadEmoji(w http.ResponseWriter, r *http.Request) {
-	author, name, ok := h.RedeemEmoji(r.Header.Get("X-Upload-Token"))
+	by, name, ok := h.RedeemEmoji(r.Header.Get("X-Upload-Token"))
 	if !ok {
 		jsonError(w, "invalid or expired upload token", http.StatusUnauthorized)
 		return
@@ -72,7 +73,7 @@ func (h *Handler) uploadEmoji(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	e, err := h.Store.AddEmoji(store.Emoji{Name: name, Type: ctype, Data: data, Author: author}, h.Now())
+	e, err := h.Store.AddEmoji(store.Emoji{Name: name, Type: ctype, Data: data, Author: by.Name}, h.Now())
 	switch {
 	case errors.Is(err, store.ErrNameTaken):
 		jsonError(w, "an emoji with this name exists", http.StatusConflict)
@@ -84,6 +85,7 @@ func (h *Handler) uploadEmoji(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, "cannot store the emoji", http.StatusInternalServerError)
 		return
 	}
+	stafflog.Change(by, "add-emoji", "emoji:"+e.Name)
 	if h.OnEmoji != nil {
 		h.OnEmoji()
 	}
