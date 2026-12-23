@@ -16,6 +16,7 @@ import (
 	"kallisti.chat/server/internal/mumble"
 	"kallisti.chat/server/internal/mumble/pb"
 	"kallisti.chat/server/internal/names"
+	"kallisti.chat/server/internal/stafflog"
 )
 
 // selfState applies a client's own mute and deafen change, with Mumble's
@@ -415,11 +416,11 @@ func (s *Server) notSaved(actor uint32, what string, err error) {
 
 // save writes channel changes after the state changed. Callers hold
 // saveMu (not mu), so saves keep the order of the changes. actor: see
-// notSaved.
-func (s *Server) save(actor uint32, channels []*Channel, removed []uint32, lastID uint32) {
+// notSaved. false: it was not saved (true without a database).
+func (s *Server) save(actor uint32, channels []*Channel, removed []uint32, lastID uint32) bool {
 	db := s.cfg.DB
 	if db == nil {
-		return
+		return true
 	}
 	var failed error
 	for _, ch := range channels {
@@ -434,6 +435,7 @@ func (s *Server) save(actor uint32, channels []*Channel, removed []uint32, lastI
 	if failed != nil {
 		s.notSaved(actor, "saving channels", failed)
 	}
+	return failed == nil
 }
 
 func (s *Server) channelStateMsg(c *client, m *pb.ChannelState) {
@@ -799,6 +801,8 @@ func (s *Server) checkText(session uint32, channels []uint32) error {
 // registerMsg registers a user with its certificate: itself (SelfRegister)
 // or another user (Register).
 func (s *Server) registerMsg(c *client, m *pb.UserState) {
+	var line stafflog.Line
+	defer line.Write()
 	s.saveMu.Lock()
 	defer s.saveMu.Unlock()
 	s.mu.Lock()
@@ -828,6 +832,7 @@ func (s *Server) registerMsg(c *client, m *pb.UserState) {
 	case s.cfg.DB == nil:
 		err = deny(pb.PermissionDenied_Text, "this server does not register users")
 	}
+	by, other := actor.identity(), u != actor
 	name, hash := u.Name, u.Hash
 	s.mu.Unlock()
 	// Database queries: not under mu.
@@ -846,6 +851,9 @@ func (s *Server) registerMsg(c *client, m *pb.UserState) {
 		slog.Warn("registering a user", "err", err) // for example a name taken just now
 		c.deny(deny(pb.PermissionDenied_Text, "registration failed"))
 		return
+	}
+	if other { // registering oneself is no change by staff
+		line.Set(by, "register-user", stafflog.User(registration(id)), "name", name)
 	}
 	defer s.userChanged(id, name) // after the state: online as registered when told
 	s.mu.Lock()

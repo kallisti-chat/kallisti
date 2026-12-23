@@ -4,6 +4,8 @@ import (
 	"errors"
 	"maps"
 	"slices"
+
+	"kallisti.chat/server/internal/stafflog"
 )
 
 // Channel moderators (Kallisti, on Mumble groups): moderators of one
@@ -80,9 +82,13 @@ func (s *Server) SetChannelModerator(actor, user, channel uint32, on bool) error
 	if !s.ModeratesIn(actor, 0) { // first: others do not learn who is registered
 		return errors.New(denied)
 	}
+	var line stafflog.Line
+	defer line.Write()
 	s.saveMu.Lock()
 	defer s.saveMu.Unlock()
-	if user == 0 || !s.isRegistered(user) {
+	names, _ := s.userNames([]uint32{user}) // the name is for the log
+	name, ok := names[user]
+	if user == 0 || !ok {
 		return errors.New("not a registered user")
 	}
 	s.mu.Lock()
@@ -99,6 +105,7 @@ func (s *Server) SetChannelModerator(actor, user, channel uint32, on bool) error
 		ch.Groups = map[string]*Group{}
 	}
 	g := ch.Groups[channelModGroup]
+	by, was := u.identity(), cloneChannel(ch)
 	if g == nil {
 		g = newGroup(channelModGroup)
 		ch.Groups[channelModGroup] = g
@@ -121,12 +128,17 @@ func (s *Server) SetChannelModerator(actor, user, channel uint32, on bool) error
 		delete(ch.Groups, channelModGroup)
 	}
 	s.permissionsChangedLocked(ch)
+	_, changed := aclChanges(was, ch) // the entry can come back, without a new member
 	var save []*Channel
 	if !ch.Temporary {
 		save = []*Channel{cloneChannel(ch)}
 	}
 	s.mu.Unlock()
-	s.save(actor, save, nil, 0)
+	saved := s.save(actor, save, nil, 0)
+	if changed {
+		line.Set(by, "set-channel-moderator", stafflog.User(registration(user)),
+			markSaved(saved, "name", name, "voice", channel, "on", on)...)
+	}
 	s.rolesChanged() // the Kallisti server resends private channels too
 	return nil
 }

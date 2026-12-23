@@ -4,6 +4,8 @@ import (
 	"errors"
 	"maps"
 	"slices"
+
+	"kallisti.chat/server/internal/stafflog"
 )
 
 // Roles, on top of Mumble's groups in root: admins (SuperUser and the
@@ -56,9 +58,13 @@ func (s *Server) isAdmin(u *User) bool { return s.state.Has(u, 0, Write) }
 // setRole adds a registered user (not SuperUser) to a group in root, or
 // removes them, if the actor may (checked under s.mu).
 func (s *Server) setRole(actor, userID uint32, group string, on bool, may func(*User) bool, denied string) error {
+	var line stafflog.Line
+	defer line.Write()
 	s.saveMu.Lock()
 	defer s.saveMu.Unlock()
-	if userID == 0 || !s.isRegistered(userID) {
+	names, _ := s.userNames([]uint32{userID}) // the name is for the log
+	name, ok := names[userID]
+	if userID == 0 || !ok {
 		return errors.New("not a registered user")
 	}
 	s.mu.Lock()
@@ -76,6 +82,7 @@ func (s *Server) setRole(actor, userID uint32, group string, on bool, may func(*
 		g = newGroup(group)
 		root.Groups[group] = g
 	}
+	by, was := u.identity(), root.ownMembers(group)[userID]
 	if on {
 		g.Add[userID] = true
 		delete(g.Remove, userID)
@@ -85,7 +92,10 @@ func (s *Server) setRole(actor, userID uint32, group string, on bool, may func(*
 	s.permissionsChangedLocked(root)
 	save := cloneChannel(root)
 	s.mu.Unlock()
-	s.save(actor, []*Channel{save}, nil, 0)
+	saved := s.save(actor, []*Channel{save}, nil, 0)
+	if was != on {
+		line.Set(by, "set-"+group, stafflog.User(registration(userID)), markSaved(saved, "name", name, "on", on)...)
+	}
 	s.rolesChanged()
 	return nil
 }
