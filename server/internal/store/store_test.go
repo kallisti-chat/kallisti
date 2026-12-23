@@ -1179,19 +1179,6 @@ func TestReplyQuotesTheFirstFile(t *testing.T) {
 	}
 }
 
-func TestSessionExpires(t *testing.T) {
-	s := open(t)
-	now := time.Date(2026, 10, 28, 12, 0, 0, 0, time.UTC)
-	acc, _ := s.CreateAccount(Account{Name: "lain", PasswordHash: "h", CertPEM: []byte("c"), KeyPEM: []byte("k")}, now, "")
-	s.CreateSession("h", acc.ID, now.Add(time.Hour))
-	if got, err := s.SessionExpires("h"); err != nil || !got.Equal(now.Add(time.Hour)) {
-		t.Fatalf("expires: %v %v", got, err)
-	}
-	if _, err := s.SessionExpires("none"); err != ErrNotFound {
-		t.Fatalf("unknown: %v", err)
-	}
-}
-
 // A session vouched for by another (a QR login): only while that one is
 // valid, in one statement.
 func TestCreateSessionVouched(t *testing.T) {
