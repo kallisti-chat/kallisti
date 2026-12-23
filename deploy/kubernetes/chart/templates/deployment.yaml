@@ -32,6 +32,22 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
         seccompProfile:
           type: RuntimeDefault
+      initContainers:
+        # cert-sync mounts only this folder; the kubelet would make it as root.
+        - name: cert-dir
+          image: {{ .Values.images.app | quote }}
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          command: ["mkdir", "-p", "/data/mumble-tls"]
+          resources:
+            {{- toYaml .Values.resources.certSync | nindent 12 }}
+          volumeMounts:
+            - name: app-data
+              mountPath: /data
       containers:
         - name: kallisti
           image: {{ .Values.images.app | quote }}
@@ -170,7 +186,8 @@ spec:
               mountPath: /caddy-data
               readOnly: true
             - name: app-data
-              mountPath: /app-data
+              mountPath: /app-data/mumble-tls
+              subPath: mumble-tls
       volumes:
         - name: app-data
           persistentVolumeClaim:

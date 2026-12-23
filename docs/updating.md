@@ -118,6 +118,9 @@ that has it.
     ```sh
     docker compose -f deploy/compose.yml exec kallisti rm -rf /data/mumble-tls
     ```
+- **Kubernetes**: the Helm chart now gives `cert-sync` only the certificate
+  folder, with a `subPath`. There is nothing to do, and Mumble keeps its
+  certificate. Do not delete `mumble-tls` there: it is in use.
 
 ### 2026-12-05
 

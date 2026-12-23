@@ -10,7 +10,7 @@
 - An existing namespace-local Secret named by `superuserSecretName`, with key `password`. Create it through your normal secret manager, not a plaintext file committed to Git. The password is still exposed to authorized cluster administrators and to the app process as an environment variable.
 - An **off-cluster** backup of the app claim (or a consistent database snapshot plus uploads and identity files), Caddy state, and the Secret/configuration, with a tested restore. Kallisti's own daily SQLite snapshots are on the app claim and do not protect against storage loss. Set `backup.confirmed=true` only after this exists. Size both claims and each container's CPU/memory requests and limits for measured load; the chart will refuse missing values.
 
-All three containers run as UID 1000 with read-only root filesystems. Caddy alone adds `NET_BIND_SERVICE` to bind 80/443; the copier reads Caddy's private store from a read-only mount and writes the app claim. The app never mounts the Caddy claim. Caddy sets security headers, compresses traffic, limits uploads to 11 MB and keeps access logs off because file URLs contain bearer keys. The copier validates the name, remaining validity and matching key every minute, then switches both files together. Kallisti uses its saved self-signed certificate until Caddy issues a valid one.
+All containers run as UID 1000 with read-only root filesystems. Caddy alone adds `NET_BIND_SERVICE` to bind 80/443; the copier reads Caddy's private store from a read-only mount and writes only the `mumble-tls` folder of the app claim, which an init container makes first. The app never mounts the Caddy claim. Caddy sets security headers, compresses traffic, limits uploads to 11 MB and keeps access logs off because file URLs contain bearer keys. The copier validates the name, remaining validity and matching key every minute, then switches both files together. Kallisti uses its saved self-signed certificate until Caddy issues a valid one.
 
 ## Prepare and check
 
@@ -23,7 +23,7 @@ imagePullSecrets:
   - name: regcred
 ```
 
-The usual type is `kubernetes.io/dockerconfigjson`; manage the Secret content separately through your secret manager (for example SOPS or External Secrets). A Secret in another namespace cannot be used here. The chart does not create or own `regcred`, and uninstalling the chart does not remove it. These references authenticate kubelet image pulls for all three containers, not the app's `superuserSecretName`; they do not require enabling Pod API token automount. You can list multiple Secrets. Leave the list empty for public images or when pull authentication is supplied outside this chart.
+The usual type is `kubernetes.io/dockerconfigjson`; manage the Secret content separately through your secret manager (for example SOPS or External Secrets). A Secret in another namespace cannot be used here. The chart does not create or own `regcred`, and uninstalling the chart does not remove it. These references authenticate kubelet image pulls for all containers, not the app's `superuserSecretName`; they do not require enabling Pod API token automount. You can list multiple Secrets. Leave the list empty for public images or when pull authentication is supplied outside this chart.
 
 ```sh
 helm lint deploy/kubernetes/chart -f /secure/path/kallisti-values.yaml --strict
