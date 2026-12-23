@@ -20,7 +20,8 @@
 - Your settings (the compose `.env`, or `/etc/kallisti.env`; the systemd
   certificate timer also uses `/etc/kallisti-cert.env`). When using Caddy,
   retain its data volume or directory if you need its ACME account and web
-  certificate; the copied Mumble certificate can be restored from Caddy.
+  certificate; the copied Mumble certificate (Compose: the `mumble-certs`
+  volume) needs no backup, it is copied from Caddy again.
 
 ## Database backups
 

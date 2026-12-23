@@ -43,6 +43,8 @@ assert config["secrets"]["cloudflare_api_token"]["file"] == "/dev/null"
 assert "cloudflare_api_token" in caddy["command"][0]
 assert config["volumes"]["caddy-data"]["name"] == "deploy_caddy-data"
 assert config["volumes"]["kallisti-data"]["name"] == "deploy_kallisti-data"
+assert config["volumes"]["mumble-certs"]["name"] == "deploy_mumble-certs"
+assert not any(mount["source"] == "kallisti-data" for mount in copier["volumes"])
 assert any(mount["source"] == "caddy-data" for mount in caddy["volumes"])
 assert any(mount["source"] == "caddy-data" and mount["read_only"] for mount in copier["volumes"])
 assert any(mount["source"] == "kallisti-data" for mount in app["volumes"])

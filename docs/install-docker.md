@@ -30,13 +30,15 @@ docker compose -f deploy/compose.yml up -d --remove-orphans
   (`SUPERUSER_PASSWORD='pa$$word'`). Without them, compose reads `$` as the
   start of a variable and changes the password.
 - Caddy gets the web certificate automatically. The `cert-sync` service
-  copies a validated certificate and key to Kallisti's volume on startup
-  and checks for renewals every minute. Until Caddy has a certificate,
-  native Mumble clients see Kallisti's self-signed one. Check
-  `docker compose -f deploy/compose.yml logs cert-sync` if that
-  warning persists after HTTPS is working. The copier needs read-only
-  access to Caddy's private key and write access to Kallisti's data; keep
-  Docker access restricted to trusted administrators.
+  copies a validated certificate and key to its own volume
+  (`mumble-certs`) on startup and checks for renewals every minute. Until
+  Caddy has a certificate, native Mumble clients see Kallisti's
+  self-signed one. Check
+  `docker compose -f deploy/compose.yml logs cert-sync` if that warning
+  persists after HTTPS is working. The copier reads Caddy's private key
+  and writes only that volume, which Kallisti can read; it has no access
+  to Kallisti's data. Keep Docker access restricted to trusted
+  administrators.
 - `docker compose -f deploy/compose.yml ps` shows the copier's health with
   recent cert-sync images. Waiting for Caddy's first certificate is normal;
   rejected certificates or a stalled copier are unhealthy. See the
@@ -96,7 +98,8 @@ amd64 and arm64: `ghcr.io/kallisti-chat/kallisti` (and
 `ghcr.io/kallisti-chat/kallisti-cert-sync`). With
 `deploy/compose.published.yml` on top, Compose pulls them instead of
 building from the source; updates are then `pull` and `up -d`, without a
-new checkout (only the `deploy/` files and `deploy/.env` are needed):
+new checkout unless the [upgrade notes](updating.md#upgrade-notes) ask for
+newer `deploy/` files (only those and `deploy/.env` are needed):
 
 ```sh
 docker compose -f deploy/compose.yml -f deploy/compose.published.yml up -d --remove-orphans
@@ -133,13 +136,15 @@ docker compose -f deploy/compose.murmur.yml up -d
 
 ## Data
 
-Everything lives in the `kallisti-data` volume (`/data` in the container):
-the database, uploads, database backups (`/data/backups`) and, with the
-built-in server, its certificate. See [backups](backups.md).
+Kallisti's data lives in the `kallisti-data` volume (`/data` in the
+container): the database, uploads, database backups (`/data/backups`) and,
+with the built-in server, its self-signed certificate. The copy of Caddy's
+certificate is in the `mumble-certs` volume and needs no backup. See
+[backups](backups.md).
 
 Kallisti runs as user and group 1000. To use a host folder for `/data`
-(for example on a NAS), mount it in place of the volume and set its
-owner's ids in `deploy/.env`:
+(for example on a NAS), mount it in place of the `kallisti-data` volume in
+the `kallisti` service and set its owner's ids in `deploy/.env`:
 
 ```sh
 PUID=1001
