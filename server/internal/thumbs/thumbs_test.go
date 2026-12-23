@@ -3,6 +3,7 @@ package thumbs
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
 	"image"
 	"image/color"
@@ -48,7 +49,7 @@ func TestArgs(t *testing.T) {
 		// A GIF's video: all frames, even sides (H.264), no sound, playable
 		// while it loads.
 		{"gif as a video", WebP, Job{Type: "image/gif", Max: 640, Video: true},
-			[]string{"-f gif -i", "min(640,iw)", "force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2", "-an -sn -dn", "-c:v libx264 -threads 1 -enc_time_base 1/100 -fs 8388608 -pix_fmt yuv420p -crf 26 -preset slow -movflags +faststart -f mp4 -y"},
+			[]string{"-f gif -i", "min(640,iw)", "force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2", "-an -sn -dn", "-c:v libx264 -threads 1 -enc_time_base 1/100 -bf 0 -fs 8388608 -pix_fmt yuv420p -crf 26 -preset slow -movflags +faststart -f mp4 -y"},
 			[]string{"-frames:v", "libwebp"}},
 	} {
 		got := strings.Join(Args(c.format, c.job, "/tmp/o"), " ")
@@ -413,6 +414,36 @@ func TestRealFFmpeg(t *testing.T) {
 	if got := mediasize.Probe(bytes.NewReader(f), int64(len(f)), "video/mp4"); err != nil || got.Duration < 2540 || got.Duration > 2600 {
 		t.Errorf("gif of mixed delays: %+v %v", got, err)
 	}
+	// Each GIF frame starts a sample, and the samples end with the GIF
+	// (ffmpeg 6.1 also repeats frames between: more samples).
+	starts := sampleStarts(t, f)
+	for _, at := range []int{0, 2, 4, 204, 207, 257} {
+		if !slices.Contains(starts, at) {
+			t.Errorf("gif of mixed delays: no sample starts or ends at %d/100 s", at)
+		}
+	}
+	if end := starts[len(starts)-1]; end != 257 {
+		t.Errorf("gif of mixed delays: the samples end at %d/100 s", end)
+	}
 }
 
 func alpha(c color.Color) uint32 { _, _, _, a := c.RGBA(); return a }
+
+// sampleStarts are the times the samples of an MP4 of one track start, and
+// the last one's end, in hundredths of a second (from stts: no B-frames).
+func sampleStarts(t *testing.T, mp4 []byte) []int {
+	t.Helper()
+	mdhd, stts := bytes.Index(mp4, []byte("mdhd\x00")), bytes.Index(mp4, []byte("stts"))
+	if mdhd < 0 || stts < 0 {
+		t.Fatal("no mdhd (version 0) or stts box")
+	}
+	u32 := func(at int) int { return int(binary.BigEndian.Uint32(mp4[at:])) }
+	scale, at, starts := u32(mdhd+16), 0, []int{0}
+	for i := range u32(stts + 8) {
+		for range u32(stts + 12 + 8*i) {
+			at += u32(stts + 16 + 8*i)
+			starts = append(starts, at*100/scale)
+		}
+	}
+	return starts
+}
