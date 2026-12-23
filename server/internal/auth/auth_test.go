@@ -757,7 +757,7 @@ func TestMumbleRegistrationAnswerFromOtherSitesDoesNotDependOnThePassword(t *tes
 
 // With HTTPS the cookie is __Host- (only this host can set it: a sibling
 // subdomain cannot plant one; a plain-named one: see
-// TestPlainCookiesMoveToHostOnly).
+// TestPlainCookiesDoNotCountOverHTTPS).
 func TestHostOnlyCookiesOverHTTPS(t *testing.T) {
 	a, srv := setup(t)
 	a.TrustForwardedFor = true
@@ -827,21 +827,26 @@ func TestSessionCookieProxyTrust(t *testing.T) {
 	}
 }
 
-// Sessions from before the __Host- cookies keep counting with the plain
-// name (until plainCookiesUntil: they end by then), and /api/me moves them
-// to the new name. A session made later (one a sibling subdomain could
-// plant now) does not count with it.
-func TestPlainCookiesMoveToHostOnly(t *testing.T) {
+// Over HTTPS a plain-named cookie counts for nothing, live session or not:
+// a sibling subdomain could have planted it.
+func TestPlainCookiesDoNotCountOverHTTPS(t *testing.T) {
 	a, srv := setup(t)
 	a.TrustForwardedFor = true
-	a.Now = func() time.Time { return plainCookiesUntil.Add(-2 * time.Hour) }
 	acc, _ := a.Store.CreateAccount(store.Account{Name: "alice", PasswordHash: "h", CertPEM: []byte("c"), KeyPEM: []byte("k")}, time.Now(), "")
-	a.Store.CreateSession(tokenHash("old"), acc.ID, plainCookiesUntil.Add(-time.Hour))
-	a.Store.CreateSession(tokenHash("new"), acc.ID, plainCookiesUntil.Add(time.Hour))
-	get := func(cookies ...*http.Cookie) *http.Response {
+	a.Store.CreateSession(tokenHash("live"), acc.ID, time.Now().Add(time.Hour))
+	plain := &http.Cookie{Name: CookieName, Value: "live"}
+	for _, tc := range []struct {
+		name    string
+		cookies []*http.Cookie
+		status  int
+	}{
+		{"the __Host- cookie", []*http.Cookie{{Name: "__Host-" + CookieName, Value: "live"}}, http.StatusOK},
+		{"the plain name", []*http.Cookie{plain}, http.StatusUnauthorized},
+		{"a __Host- one that is no session beside it", []*http.Cookie{{Name: "__Host-" + CookieName, Value: "gone"}, plain}, http.StatusUnauthorized},
+	} {
 		req, _ := http.NewRequest("GET", srv.URL+"/api/me", nil)
 		req.Header.Set("X-Forwarded-Proto", "https")
-		for _, c := range cookies {
+		for _, c := range tc.cookies {
 			req.AddCookie(c)
 		}
 		resp, err := http.DefaultClient.Do(req)
@@ -849,23 +854,9 @@ func TestPlainCookiesMoveToHostOnly(t *testing.T) {
 			t.Fatal(err)
 		}
 		resp.Body.Close()
-		return resp
-	}
-	resp := get(&http.Cookie{Name: CookieName, Value: "old"})
-	set := map[string]*http.Cookie{}
-	for _, c := range resp.Cookies() {
-		set[c.Name] = c
-	}
-	if resp.StatusCode != http.StatusOK || set["__Host-"+CookieName] == nil || set["__Host-"+CookieName].Value != "old" ||
-		set[CookieName] == nil || set[CookieName].MaxAge >= 0 {
-		t.Fatalf("an old session: %d %v", resp.StatusCode, resp.Cookies())
-	}
-	if resp := get(&http.Cookie{Name: CookieName, Value: "new"}); resp.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("a newer session with the plain name: %d", resp.StatusCode)
-	}
-	// The __Host- cookie wins, also when its session ended.
-	if resp := get(&http.Cookie{Name: "__Host-" + CookieName, Value: "gone"}, &http.Cookie{Name: CookieName, Value: "old"}); resp.StatusCode != http.StatusUnauthorized || len(resp.Cookies()) != 0 {
-		t.Fatalf("both cookies: %d %v", resp.StatusCode, resp.Cookies())
+		if resp.StatusCode != tc.status || len(resp.Cookies()) != 0 {
+			t.Fatalf("%s: %d %v", tc.name, resp.StatusCode, resp.Cookies())
+		}
 	}
 }
 

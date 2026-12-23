@@ -414,3 +414,4 @@
 - [x] [Arrow keys through all media of a channel](issues/channel-media-viewer.md)
 - [x] [Read-only text channels](issues/read-only-channels.md)
 - [x] [Audio: cover and title](issues/audio-cover-and-tags.md)
+- [x] [Remove the fallback for plain-named session cookies (after 2026-11-28)](issues/remove-plain-cookie-fallback.md)

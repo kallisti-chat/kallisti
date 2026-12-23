@@ -24,7 +24,6 @@
 - [ ] [Mentions of names with emoji](issues/mention-emoji-names.md)
 - [ ] [Shorten long links in messages](issues/shorten-long-links.md)
 - [ ] [Rethink the split of text and voice channels](issues/text-voice-split.md)
-- [ ] [Remove the fallback for plain-named session cookies (after 2026-11-28)](issues/remove-plain-cookie-fallback.md)
 - [ ] [Log in with a QR code](issues/qr-login.md)
   - [ ] [QR login: the apps' scanner](issues/qr-login-apps.md)
     - [ ] [QR scan: the Android release app crashes when the camera opens](issues/qr-scan-android-crash.md)
