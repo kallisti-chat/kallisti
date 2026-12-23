@@ -8,6 +8,10 @@ services:
     extends:
       file: compose.yml
       service: kallisti
+    environment:
+      # No cert-sync here: only a certificate of your own, if there is one.
+      MUMBLE_CERT_FILE: "${MUMBLE_CERT_FILE:-/data/mumble-tls/current/mumble.crt}"
+      MUMBLE_KEY_FILE: "${MUMBLE_KEY_FILE:-/data/mumble-tls/current/mumble.key}"
     networks:
       - proxy
 
@@ -18,3 +22,4 @@ networks:
 
 volumes:
   kallisti-data:
+  mumble-certs: # from compose.yml, stays empty
