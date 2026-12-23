@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -246,11 +247,46 @@ func TestStreamFromOBS(t *testing.T) {
 	}
 
 	// DELETE ends it.
-	if resp, _ := request(t, "DELETE", location, "", "", ""); resp.StatusCode != 200 {
+	if resp, _ := request(t, "DELETE", location, "alice-key", "", ""); resp.StatusCode != 200 {
 		t.Fatalf("DELETE: %d", resp.StatusCode)
 	}
 	if len(hub.Streams()) != 0 || h.Sessions() != 0 {
 		t.Fatalf("after DELETE: streams %v, sessions %d", hub.Streams(), h.Sessions())
+	}
+}
+
+// Only the owner's key ends a stream; every refusal reads as "no such
+// stream".
+func TestDeleteNeedsTheKey(t *testing.T) {
+	h, srv, _, w := setup(t)
+	o := newOBS(t)
+	location := o.connect(t, srv.URL, "alice-key")
+	stop := make(chan struct{})
+	defer close(stop)
+	go o.send(clipFrames(t), stop)
+	eventually(t, "pictures", func() bool { return len(w.pictures()) > 0 })
+	del := func(url, key string) (int, string, http.Header) {
+		resp, body := request(t, "DELETE", url, key, "", "")
+		resp.Header.Del("Date")
+		return resp.StatusCode, body, resp.Header
+	}
+	status, body, header := del(srv.URL+Path+"/unknown", "alice-key")
+	if status != http.StatusNotFound || header.Get("WWW-Authenticate") != "" {
+		t.Fatalf("unknown id: %d %q %v", status, body, header)
+	}
+	for _, key := range []string{"", "nobody", "bob-key"} {
+		s, b, hd := del(location, key)
+		if s != status || b != body || !reflect.DeepEqual(hd, header) || h.Sessions() != 1 {
+			t.Fatalf("key %q: %d %q %v, %d sessions; want %d %q %v, 1", key, s, b, hd, h.Sessions(), status, body, header)
+		}
+	}
+	before := len(w.pictures())
+	eventually(t, "pictures after the refusals", func() bool { return len(w.pictures()) >= before+10 })
+	if s, b, _ := del(location, "alice-key"); s != http.StatusOK || h.Sessions() != 0 {
+		t.Fatalf("the owner: %d %q, %d sessions", s, b, h.Sessions())
+	}
+	if s, b, _ := del(location, "alice-key"); s != http.StatusNotFound {
+		t.Fatalf("again: %d %q", s, b)
 	}
 }
 
