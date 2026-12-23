@@ -9,6 +9,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"kallisti.chat/server/internal/mumble/pb"
+	"kallisti.chat/server/internal/stafflog"
 )
 
 // Time-outs (Kallisti, not Mumble): a timed out user may not send texts
@@ -115,6 +116,8 @@ func (s *Server) setTimeout(actor, session uint32, d time.Duration, may func(a, 
 	if d < 0 || d > maxTimeout {
 		return errors.New("invalid time-out")
 	}
+	var line stafflog.Line
+	defer line.Write()
 	s.saveMu.Lock()
 	defer s.saveMu.Unlock()
 	s.mu.Lock()
@@ -142,9 +145,19 @@ func (s *Server) setTimeout(actor, session uint32, d time.Duration, may func(a, 
 	if d > 0 {
 		until = time.Now().Add(d)
 	}
+	by, target, name := a.identity(), stafflog.User(u.identity()), u.Name
 	s.setTimeoutLocked(key, until, actor)
 	s.mu.Unlock()
-	s.saveTimeout(actor, key, until)
+	saved := s.saveTimeout(actor, key, until)
+	action, extra := "time-out", []any{"name", name}
+	if key.inChannel {
+		action, extra = "channel-time-out", append(extra, "voice", key.channel)
+	}
+	extra = append(extra, "on", d > 0)
+	if d > 0 {
+		extra = append(extra, "duration", d.String())
+	}
+	line.Set(by, action, target, markSaved(saved, extra...)...)
 	s.timeoutsChanged()
 	return nil
 }
@@ -318,10 +331,11 @@ func timedOutText(who string, until time.Time, channel ...string) error {
 }
 
 // saveTimeout keeps a registered user's time-out (zero: none). Callers
-// hold saveMu. actor: see notSaved.
-func (s *Server) saveTimeout(actor uint32, key timeoutKey, until time.Time) {
+// hold saveMu. actor: see notSaved. false: it was not saved (true for a
+// guest's, which is never saved, and without a database).
+func (s *Server) saveTimeout(actor uint32, key timeoutKey, until time.Time) bool {
 	if key.guest || s.cfg.DB == nil {
-		return
+		return true
 	}
 	var err error
 	if key.inChannel {
@@ -332,6 +346,7 @@ func (s *Server) saveTimeout(actor uint32, key timeoutKey, until time.Time) {
 	if err != nil {
 		s.notSaved(actor, "saving a time-out", err)
 	}
+	return err == nil
 }
 
 // timeoutsChanged tells the Kallisti server (not under s.mu).
