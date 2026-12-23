@@ -245,6 +245,9 @@ is private from the start, or a deleted one brought back as private, has no
 line. A category made private has one, and so has each later change of who
 sees a channel.
 
+Logged too are channels moved or deleted (not temporary ones), categories and
+threads deleted, and other people's messages deleted (not in direct chats).
+
 Read the lines with the one that fits your installation:
 
 ```sh

@@ -439,13 +439,15 @@ func (s *Server) save(actor uint32, channels []*Channel, removed []uint32, lastI
 }
 
 func (s *Server) channelStateMsg(c *client, m *pb.ChannelState) {
+	var line stafflog.Line
+	defer line.Write()
 	m.Description = optionalPlainText(m.Description)
 	s.saveMu.Lock()
 	defer s.saveMu.Unlock()
 	if m.ChannelId == nil {
 		s.createChannel(c, m)
 	} else {
-		s.editChannel(c, m)
+		s.editChannel(c, m, &line)
 	}
 }
 
@@ -508,7 +510,8 @@ func (s *Server) createChannel(c *client, m *pb.ChannelState) {
 	s.save(c.session, save, nil, lastID)
 }
 
-func (s *Server) editChannel(c *client, m *pb.ChannelState) {
+// editChannel sets the line only for a move: other permissions apply then.
+func (s *Server) editChannel(c *client, m *pb.ChannelState, line *stafflog.Line) {
 	s.mu.Lock()
 	id := m.GetChannelId()
 	ch := s.state.Channels[id]
@@ -540,6 +543,7 @@ func (s *Server) editChannel(c *client, m *pb.ChannelState) {
 			return
 		}
 	}
+	by, parent, temporary := actor.identity(), ch.Parent, ch.Temporary
 	edit := ChannelEdit{Name: m.Name, Description: m.Description, Position: m.Position, Parent: m.Parent}
 	if err := s.state.EditChannel(id, edit); err != nil {
 		s.mu.Unlock()
@@ -578,10 +582,15 @@ func (s *Server) editChannel(c *client, m *pb.ChannelState) {
 		}
 	}
 	s.mu.Unlock()
-	s.save(c.session, save, nil, 0)
+	saved := s.save(c.session, save, nil, 0)
+	if m.Parent != nil && m.GetParent() != parent && !temporary {
+		line.Set(by, "move-channel", voiceTarget(id), markSaved(saved, "from", parent, "to", m.GetParent())...)
+	}
 }
 
 func (s *Server) channelRemoveMsg(c *client, m *pb.ChannelRemove) {
+	var line stafflog.Line
+	defer line.Write()
 	s.saveMu.Lock()
 	defer s.saveMu.Unlock()
 	s.mu.Lock()
@@ -600,9 +609,13 @@ func (s *Server) channelRemoveMsg(c *client, m *pb.ChannelRemove) {
 		return
 	}
 	private := slices.ContainsFunc(s.state.Subtree(m.GetChannelId()), func(id uint32) bool { return isPrivate(s.state.Channels[id]) })
+	by, temporary := actor.identity(), s.state.Channels[m.GetChannelId()].Temporary
 	removed := s.removeChannelLocked(m.GetChannelId(), c.session)
 	s.mu.Unlock()
-	s.save(c.session, nil, removed, 0)
+	saved := s.save(c.session, nil, removed, 0)
+	if len(removed) > 0 && !temporary {
+		line.Set(by, "delete-channel", voiceTarget(m.GetChannelId()), markSaved(saved, "count", len(removed))...)
+	}
 	if private {
 		s.privateChanged()
 	}

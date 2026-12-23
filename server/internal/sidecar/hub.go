@@ -29,6 +29,7 @@ import (
 	"kallisti.chat/server/internal/msgrules"
 	"kallisti.chat/server/internal/mumble"
 	"kallisti.chat/server/internal/push"
+	"kallisti.chat/server/internal/stafflog"
 	"kallisti.chat/server/internal/store"
 )
 
@@ -1706,6 +1707,8 @@ const maxTopicLength = 200
 // sends everyone the new list.
 func (c *Conn) manage(id mumble.Identity, req request) {
 	h := c.hub
+	var line stafflog.Line
+	defer line.Write()
 	// Authorized with the lock held: a channel moved meanwhile is checked
 	// in its new category.
 	h.manageMu.Lock()
@@ -1798,6 +1801,16 @@ func (c *Conn) manage(id mumble.Identity, req request) {
 	case err != nil:
 		c.manageError("cannot change the channel")
 		return
+	}
+	// The hub still has the channels as they were.
+	target, voice := fmt.Sprintf("channel:%d", req.Channel), h.mirrorOf(req.Channel)
+	switch {
+	case req.Type == "delete-channel" && h.channelExists(req.Channel): // not one deleted before
+		line.Set(id, req.Type, target, "voice", voice)
+	case req.Type == "delete-category":
+		line.Set(id, req.Type, fmt.Sprintf("category:%d", req.Category))
+	case req.Type == "set-category" && h.categoryOf(req.Channel) != req.Category:
+		line.Set(id, req.Type, target, "voice", voice, "category", req.Category)
 	}
 	if err := h.syncMirrors(private); err != nil {
 		slog.Error("text channel mirrors", "err", err)

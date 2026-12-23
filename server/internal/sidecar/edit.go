@@ -2,6 +2,7 @@ package sidecar
 
 import (
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
@@ -10,6 +11,7 @@ import (
 
 	"kallisti.chat/server/internal/mumble"
 	"kallisti.chat/server/internal/names"
+	"kallisti.chat/server/internal/stafflog"
 	"kallisti.chat/server/internal/store"
 )
 
@@ -124,6 +126,23 @@ func (c *Conn) changeMessage(id mumble.Identity, req request) {
 		c.sendError("cannot delete the message")
 		return
 	}
+	// Someone else's, for staff to see; a direct chat stays private.
+	if !own && !ch.direct {
+		extra := []any{"channel", m.ChannelID}
+		switch {
+		case ch.isVoice: // its chat's own id is shown nowhere
+			extra = []any{"voice", ch.voice}
+		case ch.parent != 0:
+			extra = []any{"channel", ch.parent, "thread", ch.id}
+		}
+		switch {
+		case m.AuthorID != nil:
+			extra = append(extra, "author", fmt.Sprintf("user:%d", *m.AuthorID))
+		case m.Webhook != 0:
+			extra = append(extra, "author", fmt.Sprintf("webhook:%d", m.Webhook))
+		}
+		stafflog.Change(id, "delete-message", fmt.Sprintf("message:%d", m.ID), extra...)
+	}
 	h.removed([]store.Message{m})
 }
 
@@ -166,6 +185,12 @@ func (c *Conn) deleteMessagesOf(id mumble.Identity, req request) {
 	if err != nil {
 		c.manageError("cannot delete the messages")
 		return
+	}
+	if len(gone) > 0 {
+		// who is a user id or a session, as registered says.
+		of := mumble.Identity{Registered: registered, UserID: who, Session: who}
+		stafflog.Change(id, "delete-messages", stafflog.User(of), "count", len(gone),
+			"duration", stafflog.Duration(time.Duration(req.Seconds)*time.Second))
 	}
 	h.removed(gone)
 }
