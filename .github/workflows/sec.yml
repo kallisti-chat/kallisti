@@ -2,7 +2,11 @@
 # severity and medium confidence or higher fail the job) and govulncheck
 # (known vulnerabilities in the dependencies and the standard library that
 # the code calls).
-# Only server/ is scanned. Add deploy/preview/ here when it lands.
+# Dependency audits, weekly and by hand: pnpm audit (the production
+# dependencies of the whole pnpm workspace) and cargo audit (the desktop
+# app's Cargo.lock). They report findings and fail only when the audit itself
+# did not run.
+# The Go checks scan only server/. Add deploy/preview/ here when it lands.
 name: sec
 
 on:
@@ -10,7 +14,7 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
-  # A new Go or module CVE shows on main even in a week with no push.
+  # A new CVE shows on main even in a week with no push.
   schedule:
     - cron: "17 6 * * 1"
 
@@ -84,3 +88,81 @@ jobs:
       # Pinned, and the same command as in the README.
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+
+  # The audits do not run on pushes or pull requests: a new advisory is not the
+  # fault of the change under review. Both tools exit 1 for findings and for
+  # their own errors alike, so the report decides: without a list of findings
+  # in it the job fails.
+  pnpm-audit:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      # No install: the audit reads the lock file.
+      - name: pnpm audit
+        run: |
+          set -o pipefail
+          report="$RUNNER_TEMP/audit.json"
+          pnpm audit --prod --json > "$report" || true
+          if ! count=$(jq -e '.advisories | objects | length' "$report"); then
+            echo "::error::pnpm audit did not run"
+            cat "$report"
+            exit 1
+          fi
+          {
+            echo "## pnpm audit: $count advisories"
+            echo '```text'
+            jq -r '.advisories[] | "- \(.severity) \(.module_name) \([.findings[].version] | unique | join(", ")):"
+              + " \(.title), fixed in \(.patched_versions), \(.url), via"
+              + " \([.findings[].paths[]] | unique | join(", "))"
+              | gsub("[[:cntrl:]]"; " ")' "$report"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$count" -eq 0 ] || echo "::warning::pnpm audit: $count advisories"
+
+  cargo-audit:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The release binary, pinned by checksum: no build, no other action.
+      - name: cargo audit
+        env:
+          NAME: cargo-audit-x86_64-unknown-linux-gnu-v0.23.0
+          URL: https://github.com/rustsec/rustsec/releases/download/cargo-audit%2Fv0.23.0
+          SHA256: b77993532b253fcbf550996d7716465ec3d734d4e74e7f87bfb65a19add0fb59
+        run: |
+          set -o pipefail
+          report="$RUNNER_TEMP/audit.json"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/audit.tgz" "$URL/$NAME.tgz"
+          echo "$SHA256  $RUNNER_TEMP/audit.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/audit.tgz" -C "$RUNNER_TEMP"
+          # No check for yanked crates: with --json it can fail unnoticed.
+          "$RUNNER_TEMP/$NAME/cargo-audit" audit --json --no-yanked \
+            --file apps/desktop/src-tauri/Cargo.lock > "$report" || true
+          if ! count=$(jq -e '.vulnerabilities.list | arrays | length' "$report"); then
+            echo "::error::cargo audit did not run"
+            cat "$report"
+            exit 1
+          fi
+          warnings=$(jq '[.warnings[][]] | length' "$report")
+          {
+            echo "## cargo audit: $count vulnerabilities, $warnings warnings"
+            echo '```text'
+            jq -r '(.vulnerabilities.list[] | .kind = "vulnerability"), .warnings[][]
+              | "- \(.kind) \(.package.name) \(.package.version)"
+              + if .advisory then ": \(.advisory.title), patched"
+                + " \(.versions.patched), \(.advisory.id)" else "" end
+              | gsub("[[:cntrl:]]"; " ")' "$report"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$((count + warnings))" -eq 0 ] \
+            || echo "::warning::cargo audit: $count vulnerabilities, $warnings warnings"
