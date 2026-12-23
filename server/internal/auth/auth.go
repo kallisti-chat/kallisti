@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"hash/maphash"
 	"kallisti.chat/server/internal/password"
 	"log/slog"
 	"mime"
@@ -112,33 +113,79 @@ type Service struct {
 	challenges     challenges
 }
 
-// limiter keeps a rate limiter per client IP.
+const (
+	// Addresses a limiter remembers at most.
+	maxAddresses = 10_000
+	// A full list is looked through this often at most: not for every new
+	// address, all of it under the lock.
+	walkEvery = time.Second
+	// The limiters new addresses share while the list is full, together 1%
+	// of what a full list allows.
+	sharedLimiters = 100
+)
+
+// sharedSeed is random, so that nobody can simply compute which addresses
+// share a limiter.
+var sharedSeed = maphash.MakeSeed()
+
+// limiter keeps a rate limiter per client IP. While its list is full, a new
+// address is not remembered but shares a limiter with others, always the
+// same one: others may have used it up, and alone it gets no more there than
+// its own limit. Once there is room it gets its own, a full one.
 type limiter struct {
-	mu sync.Mutex
-	m  map[string]*rate.Limiter
+	mu     sync.Mutex
+	m      map[string]*rate.Limiter
+	walked time.Time                     // the last look for idle entries
+	shared [sharedLimiters]*rate.Limiter // for new addresses while the list is full
 }
 
 func (l *limiter) allow(ip string, limit rate.Limit, burst int) bool {
 	key := clientip.Key(ip)
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	// The clock is read under the lock: a rate.Limiter that is given an
+	// older time than the last one counts the time between twice.
+	return l.allowAt(time.Now(), key, limit, burst)
+}
+
+// allowAt is allow for a key at now, with l.mu held.
+func (l *limiter) allowAt(now time.Time, key string, limit rate.Limit, burst int) bool {
 	if l.m == nil {
 		l.m = map[string]*rate.Limiter{}
 	}
-	lim, ok := l.m[key]
-	if !ok {
-		if len(l.m) > 10_000 {
-			// Keep memory bounded: drop idle limiters (full again), not all.
-			for k, v := range l.m {
-				if v.Tokens() >= float64(burst) {
-					delete(l.m, k)
-				}
-			}
-		}
+	lim := l.m[key]
+	switch {
+	case lim != nil:
+	case l.room(now, burst):
 		lim = rate.NewLimiter(limit, burst)
 		l.m[key] = lim
+	default:
+		shared := &l.shared[maphash.String(sharedSeed, key)%sharedLimiters]
+		if *shared == nil {
+			*shared = rate.NewLimiter(limit, burst)
+		}
+		lim = *shared
 	}
-	return lim.Allow()
+	return lim.AllowN(now, 1)
+}
+
+// room keeps the list bounded: only idle limiters (full again) go. One
+// still counting is never dropped, which would give its address a fresh
+// allowance.
+func (l *limiter) room(now time.Time, burst int) bool {
+	if len(l.m) < maxAddresses {
+		return true
+	}
+	if now.Sub(l.walked) < walkEvery {
+		return false
+	}
+	l.walked = now
+	for k, v := range l.m {
+		if v.TokensAt(now) >= float64(burst) {
+			delete(l.m, k)
+		}
+	}
+	return len(l.m) < maxAddresses
 }
 
 // failures counts failed logins per account name (hashed: names come from
@@ -561,7 +608,7 @@ func (a *Service) guest(w http.ResponseWriter, r *http.Request) {
 	}
 	// Only now (a name that can be used): taken names do not use it up.
 	if !a.guests.allow(clientip.Of(r, a.TrustForwardedFor), rate.Every(guestEvery), guestBurst) {
-		sendError(w, http.StatusTooManyRequests, "too many guests from your address, try again later")
+		sendError(w, http.StatusTooManyRequests, "too many guest requests, try again later")
 		return
 	}
 	if acc, token, ok := a.newAccount(w, r, store.Account{Name: name, Temporary: true}, true, a.createAccount); ok {
