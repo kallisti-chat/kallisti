@@ -23,7 +23,7 @@ RUN go mod download
 COPY server ./
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /kallisti ./cmd/server
 
-FROM docker.io/library/alpine:3.21
+FROM docker.io/library/alpine:3.25
 # ffmpeg: video thumbnails and picture previews (MEDIA_PREVIEWS=0: off).
 RUN apk add --no-cache ffmpeg && addgroup -g 1000 kallisti && adduser -D -H -u 1000 -G kallisti kallisti && mkdir -p /data && chown kallisti:kallisti /data
 COPY --from=server /kallisti /app/kallisti
