@@ -109,7 +109,7 @@ func importMurmur(args []string, getenv func(string) string, out io.Writer) erro
 
 	db, err := store.Open(cfg.DBPath)
 	if err != nil {
-		return fmt.Errorf("open database %s: %w", cfg.DBPath, err)
+		return fmt.Errorf("open database %s: %w", cfg.DBPath, explainUnwritable(cfg.DBPath, err))
 	}
 	defer db.Close()
 	// Names of web accounts are theirs only (see the server's ReservedName).
