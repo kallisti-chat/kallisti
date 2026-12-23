@@ -16,7 +16,7 @@ type Recorder interface {
 	// download (/api/recordings/{id}?token=).
 	Recording() []uint32
 	Finished() []recording.Info
-	DownloadToken(session uint32) string
+	DownloadToken(id mumble.Identity) string
 }
 
 // recordingFor: the recorded channels the user sees (a list, never null).
@@ -60,7 +60,7 @@ func (c *Conn) recordings(id mumble.Identity, req request) {
 		} else if req.Type == "recordings" {
 			c.send(map[string]any{"type": "recordings", "recordings": r.Finished()})
 		} else {
-			c.send(map[string]any{"type": "recording-token", "token": r.DownloadToken(id.Session)})
+			c.send(map[string]any{"type": "recording-token", "token": r.DownloadToken(id)})
 		}
 	}
 	if err != nil {

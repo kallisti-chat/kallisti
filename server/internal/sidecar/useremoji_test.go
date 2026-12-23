@@ -122,7 +122,9 @@ func TestOnlyRegisteredUsersGetPersonalEmojiTokens(t *testing.T) {
 	if _, _, ok := h.RedeemUserEmojiToken(token); ok {
 		t.Fatal("redeemed twice")
 	}
-	if _, _, ok := h.RedeemUserEmojiToken(h.issueUploadToken("alice", "")); ok {
+	alice.Handle([]byte(`{"type":"upload-token"}`))
+	token = next(t, alice)["token"].(string)
+	if _, _, ok := h.RedeemUserEmojiToken(token); ok {
 		t.Fatal("a file token redeemed")
 	}
 }

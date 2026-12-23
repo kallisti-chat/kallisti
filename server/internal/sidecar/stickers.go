@@ -109,7 +109,7 @@ func (c *Conn) stickerRequest(id mumble.Identity, req request) {
 		} else {
 			s := stickerOf(req)
 			s.Author = id.Name
-			c.send(map[string]any{"type": "upload-token", "token": c.hub.issueToken(uploadToken{kind: stickerToken, author: id.Name, sticker: &s})})
+			c.send(map[string]any{"type": "upload-token", "token": c.issueToken(id, uploadToken{kind: stickerToken, sticker: &s})})
 		}
 	case "rename-sticker":
 		if msg := c.hub.stickerFields(req, req.Sticker); msg != "" {

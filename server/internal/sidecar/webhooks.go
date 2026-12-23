@@ -110,7 +110,7 @@ func (c *Conn) webhookRequest(id mumble.Identity, req request) {
 		}
 		h.webhookLimits.forget(req.Webhook)
 	case "webhook-picture-token":
-		c.send(map[string]any{"type": "upload-token", "token": h.issueToken(uploadToken{kind: webhookPictureToken, author: id.Name, webhook: req.Webhook})})
+		c.send(map[string]any{"type": "upload-token", "token": c.issueToken(id, uploadToken{kind: webhookPictureToken, webhook: req.Webhook})})
 		return
 	case "remove-webhook-picture":
 		if _, err := h.store.SetWebhookPicture(req.Webhook, nil, h.now()); err != nil {
