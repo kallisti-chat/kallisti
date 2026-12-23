@@ -16,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/time/rate"
+
 	"kallisti.chat/server/internal/config"
 	"kallisti.chat/server/internal/store"
 )
@@ -892,6 +894,89 @@ func TestFailuresKeepActiveNamesWhenFull(t *testing.T) {
 	// Later, names that are full again make room.
 	if ok, _ := f.take("newcomer", now.Add(time.Hour)); !ok {
 		t.Fatal("no room after an hour")
+	}
+}
+
+// fullLimiter has no room left: every entry is counting, one token short
+// of full.
+func fullLimiter(now time.Time) (*limiter, func(string, time.Time) bool) {
+	l := &limiter{}
+	allow := func(key string, at time.Time) bool {
+		return l.allowAt(at, key, rate.Limit(perMinute)/60, burst)
+	}
+	for i := range maxAddresses {
+		allow(fmt.Sprintf("junk%d", i), now)
+	}
+	return l, allow
+}
+
+// A full list does not grow: new addresses share a few limiters, and one
+// address gets no more there than its own limit; addresses in the list keep
+// their own.
+func TestLimiterWhenFull(t *testing.T) {
+	now := time.Now()
+	l, allow := fullLimiter(now)
+	for i := range burst {
+		if !allow("new", now) {
+			t.Fatalf("new address refused at attempt %d", i+1)
+		}
+	}
+	if allow("new", now) {
+		t.Error("new address over its limit")
+	}
+	served := 0
+	for i := range 100 * sharedLimiters {
+		if allow(fmt.Sprintf("new%d", i), now) {
+			served++
+		}
+	}
+	// All the others are used up too: about a hundred addresses for each.
+	if want := (sharedLimiters - 1) * burst; served != want {
+		t.Errorf("%d new addresses served, want %d", served, want)
+	}
+	if len(l.m) != maxAddresses {
+		t.Errorf("%d entries, want %d", len(l.m), maxAddresses)
+	}
+	for i := range burst - 1 {
+		if !allow("junk0", now) {
+			t.Fatalf("known address refused at attempt %d", i+2)
+		}
+	}
+	if allow("junk0", now) {
+		t.Error("known address over its limit")
+	}
+}
+
+// A full list is looked through once a second at most, and only idle
+// entries go. The shared limiters stay as they are.
+func TestLimiterMakesRoom(t *testing.T) {
+	now := time.Now()
+	l, allow := fullLimiter(now)
+	for range burst - 1 {
+		allow("junk0", now)
+	}
+	for range burst {
+		allow("new", now)
+	}
+	// One token comes back in 6 seconds.
+	at := func(d time.Duration) time.Time { return now.Add(d) }
+	allow("new", at(5500*time.Millisecond)) // looks: nothing idle yet
+	allow("new", at(6200*time.Millisecond)) // idle now, but not looked
+	if len(l.m) != maxAddresses || l.m["new"] != nil {
+		t.Errorf("looked again within a second: %d entries", len(l.m))
+	}
+	if !allow("late", at(6600*time.Millisecond)) {
+		t.Error("refused with room again")
+	}
+	if len(l.m) != 2 || l.m["late"] == nil || l.m["junk0"] == nil {
+		t.Errorf("%d entries, want the new one and the busy one", len(l.m))
+	}
+	// Full again: "new" used its token at 6.2 seconds.
+	for i := range maxAddresses - len(l.m) {
+		allow(fmt.Sprintf("more%d", i), at(6600*time.Millisecond))
+	}
+	if allow("new", at(6600*time.Millisecond)) {
+		t.Error("a shared limiter started anew")
 	}
 }
 
