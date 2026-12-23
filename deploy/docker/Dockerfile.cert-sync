@@ -1,4 +1,4 @@
-FROM docker.io/library/alpine:3.21
+FROM docker.io/library/alpine:3.25
 RUN apk add --no-cache openssl
 COPY deploy/docker/sync-certificate.sh /usr/local/bin/sync-certificate
 COPY deploy/docker/cert-sync-health.sh /usr/local/bin/cert-sync-health

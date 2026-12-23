@@ -58,7 +58,7 @@ func previewJob(u store.Upload, dir string, f thumbs.Format, video bool) (thumbs
 	j.Max = previewSide
 	if isPreviewed(u.Type) { // its only picture
 		// ffmpeg checks the width rounded up to its stride (up to 64);
-		// libjxl (ffmpeg 6.1) then loops on the error until killed.
+		// libjxl (ffmpeg 6.1, 8.1, 9.1) then loops on the error until killed.
 		return j, pixels > 0 && (u.Width+63)&^63*u.Height <= imagesize.MaxPixels
 	}
 	return j, pixels > 0 && big && (f.Alpha || u.Type == "image/jpeg")
