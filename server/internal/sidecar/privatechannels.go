@@ -64,6 +64,7 @@ func (c *Conn) sendAccess(id mumble.Identity) {
 	if h.voice == nil {
 		return
 	}
+	c.syncDisk(id) // an admin, or no longer
 	c.send(map[string]any{"type": "private", "channels": h.privateFor(id)})
 	c.send(map[string]any{"type": "listen-only", "channels": h.listenOnlyFor(id)})
 	c.send(map[string]any{"type": "read-only", "channels": h.readOnlyFor(id)})
