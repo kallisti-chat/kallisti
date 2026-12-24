@@ -5,4 +5,5 @@
 meta
 *.db
 *.db-*
+**/*.db.tmp*
 uploads
