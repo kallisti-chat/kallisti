@@ -16,11 +16,19 @@ func (h *Hub) DiskSpace(free, reserve int64) {
 	h.diskMu.Lock()
 	if free < 2*reserve || h.disk != nil && free <= 3*reserve {
 		h.disk = &diskSpace{free, reserve}
+		h.diskChecks++
 	} else {
-		h.disk = nil
+		h.disk, h.diskChecks = nil, 0
 	}
+	checks := h.diskChecks
 	h.diskMu.Unlock()
 	h.eachReady(func(c *Conn, id mumble.Identity) { c.syncDisk(id) })
+	// Once, at the second check in a row with the warning on: after a restart
+	// the admins connect again first, and a server that keeps restarting must
+	// not push each time.
+	if checks == 2 {
+		h.pushDiskLow()
+	}
 }
 
 // syncDisk tells an admin that the disk is nearly full, and a client that

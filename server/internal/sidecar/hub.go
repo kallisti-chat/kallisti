@@ -105,6 +105,9 @@ type Voice interface {
 	GuestMayRead(channel uint32) bool
 	// UserBanned: a registered user is banned (it gets no pushes).
 	UserBanned(user uint32) bool
+	// UserIsAdmin: a registered user is an admin and not banned, also when
+	// it is not connected (the disk warning's push).
+	UserIsAdmin(user uint32) bool
 	Private() []PrivateChannel
 	// InPrivate: the user is a member of a private channel (also by its
 	// category), not counting staff.
@@ -348,9 +351,11 @@ type Hub struct {
 	stickers   []wireSticker
 	stickersMu sync.Mutex
 	slow       slowPosts // see slowmode.go
-	// The uploads' disk while it is nearly full (nil: it is not; see disk.go).
-	diskMu sync.Mutex
-	disk   *diskSpace
+	// The uploads' disk while it is nearly full (nil: it is not), and for
+	// how many checks (see disk.go).
+	diskMu     sync.Mutex
+	disk       *diskSpace
+	diskChecks int
 }
 
 // tokenKind: what an upload token is for. It is redeemed only as that

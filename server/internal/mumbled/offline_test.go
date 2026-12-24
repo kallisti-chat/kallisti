@@ -53,3 +53,35 @@ func TestUserBanned(t *testing.T) {
 		}
 	}
 }
+
+// The permission counts, not the admin group alone.
+func TestUserIsAdmin(t *testing.T) {
+	s, addr := rolesServer(t)
+	su := superUser(t, addr)
+	id := map[string]uint32{}
+	for _, name := range []string{"admin", "denied", "byacl", "banned", "mod", "user"} {
+		c, _, user := webUser(t, s, name)
+		c.conn.Close()
+		id[name] = user
+	}
+	for _, name := range []string{"admin", "denied", "banned"} {
+		if err := s.SetAdmin(su.session, id[name], true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.SetModerator(su.session, id["mod"], true)
+	s.mu.Lock()
+	root := s.state.Channels[0]
+	root.ACLs = append(root.ACLs, ACL{HasUser: true, UserID: id["denied"], ApplyHere: true, Deny: Write},
+		ACL{HasUser: true, UserID: id["byacl"], ApplyHere: true, Allow: Write})
+	s.mu.Unlock()
+	s.bans.Store(&[]BanEntry{{Hash: "banned-hash"}})
+	for name, user := range id {
+		if got, want := s.UserIsAdmin(user), name == "admin" || name == "byacl"; got != want {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+	if s.UserIsAdmin(12345) {
+		t.Error("an unknown user")
+	}
+}
