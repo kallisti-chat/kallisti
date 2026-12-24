@@ -129,6 +129,42 @@ func TestInterruptedCopiesDoNotCountAsBackups(t *testing.T) {
 	}
 }
 
+// Older versions left unfinished copies under final names. They push out no
+// finished copy, also as the newest ones, and are not removed.
+func TestUnfinishedCopiesOfOlderVersionsDoNotCount(t *testing.T) {
+	out := t.TempDir()
+	db := liveDB(t)
+	day := time.Date(2026, 10, 1, 3, 0, 0, 0, time.UTC)
+	for i := range 2 {
+		if _, err := Run(db, out, 3, day.AddDate(0, 0, i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, data := range map[string]string{
+		"kallisti-20261003-030000.db":         "cut off",
+		"kallisti-20261003-030000.db-journal": "journal",
+		"kallisti-20261004-030000.db":         "cut off",
+		"kallisti-20261004-030000.db-journal": "",
+		"kallisti-20261005-030000.db":         "",
+	} {
+		if err := os.WriteFile(filepath.Join(out, name), []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := names(t, out, "*")
+	for i := range 2 {
+		path, err := Run(db, out, 3, day.AddDate(0, 0, 10+i))
+		if err != nil {
+			t.Fatal(err)
+		}
+		want = append(want, filepath.Base(path))
+	}
+	// Four finished copies, three places: only the oldest went.
+	if got := names(t, out, "*"); !slices.Equal(got, want[1:]) {
+		t.Fatalf("files %v, want %v", got, want[1:])
+	}
+}
+
 // A copy that fails leaves nothing, and one from the same second does not
 // replace a finished one.
 func TestFailedCopyLeavesNoFile(t *testing.T) {

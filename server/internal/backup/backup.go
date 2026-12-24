@@ -48,6 +48,8 @@ func Run(db *sql.DB, dir string, keep int, now time.Time) (string, error) {
 	if err != nil {
 		return path, err
 	}
+	// Unfinished files of older versions take no place and stay.
+	old = slices.DeleteFunc(old, func(f string) bool { return !finished(f) })
 	slices.Sort(old) // the names sort by time
 	for _, f := range old[:max(0, len(old)-keep)] {
 		if err := os.Remove(f); err != nil {
@@ -55,6 +57,18 @@ func Run(db *sql.DB, dir string, keep int, now time.Time) (string, error) {
 		}
 	}
 	return path, nil
+}
+
+// finished tells a finished copy from one that was cut off when copies still
+// had their final name from the start: that is empty or has its journal next
+// to it.
+func finished(path string) bool {
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
+		return false
+	}
+	_, err = os.Stat(path + "-journal")
+	return os.IsNotExist(err)
 }
 
 // write copies the database to a temporary file next to path, which gets
