@@ -355,6 +355,9 @@ type Hub struct {
 	stickers   []wireSticker
 	stickersMu sync.Mutex
 	slow       slowPosts // see slowmode.go
+	// The uploads' disk while it is nearly full (nil: it is not; see disk.go).
+	diskMu sync.Mutex
+	disk   *diskSpace
 }
 
 // tokenKind: what an upload token is for. It is redeemed only as that
@@ -455,6 +458,7 @@ type Conn struct {
 	// correlation as errors from changeMessage. Results are requester-only.
 	editRequest string
 	editMessage int64
+	toldDisk    bool // that the disk is nearly full (under Hub.diskMu)
 }
 
 func (h *Hub) Connect() *Conn {
@@ -512,6 +516,7 @@ func (c *Conn) SetIdentity(id mumble.Identity) {
 	}
 	if becomesReady {
 		c.sendReady(id, c.hub.readyFor(id))
+		c.syncDisk(id)
 	}
 }
 
@@ -862,6 +867,7 @@ func (c *Conn) dispatch(user mumble.Identity, req request) {
 		return
 	case "resync":
 		c.resendReady(*id)
+		c.syncDisk(*id)
 		return
 	case "create-thread", "threads", "get-thread", "rename-thread", "archive-thread", "delete-thread", "follow-thread", "set-thread-archive":
 		c.threadRequest(*id, req)
