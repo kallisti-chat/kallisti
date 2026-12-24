@@ -99,8 +99,8 @@ func write(db *sql.DB, path string) error {
 	// A rename alone would replace a copy that another server made in the
 	// same second. A link does not; where the file system has none (exFAT),
 	// take the name first and replace only that empty file.
-	if err := os.Link(f.Name(), path); err == nil || os.IsExist(err) {
-		return err
+	if err := os.Link(f.Name(), path); err == nil || os.IsExist(err) || os.IsNotExist(err) {
+		return err // not exist: another server removed the file
 	}
 	own, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) // #nosec G304 -- the operator's backup folder and a name made of the time
 	if err != nil {
