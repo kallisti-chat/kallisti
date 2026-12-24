@@ -19,6 +19,8 @@ export default {
   "client.connectionLostBanner": "Verbindung verloren. Neue Verbindung wird aufgebaut…",
   "client.retryNow": "Jetzt erneut versuchen",
   "client.reconnecting": "Neue Verbindung wird aufgebaut…",
+  "client.diskLow": "Speicherplatz des Servers fast voll: {free} frei. Uploads stoppen bei {reserve}.",
+  "client.diskStopped": "Speicherplatz des Servers fast voll: {free} frei. Uploads sind gestoppt.",
   "client.logInToServer": "Melde dich auf diesem Gerät bei {host} an.",
   "client.connectingTo": "Verbinde mit {host}…",
   "client.connecting": "Verbinde…",

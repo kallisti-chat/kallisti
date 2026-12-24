@@ -21,6 +21,8 @@ export default {
   "client.connectionLostBanner": "Connection lost. Reconnecting…",
   "client.retryNow": "Retry now",
   "client.reconnecting": "Reconnecting…",
+  "client.diskLow": "Server disk nearly full: {free} free. Uploads stop at {reserve}.",
+  "client.diskStopped": "Server disk nearly full: {free} free. Uploads are stopped.",
   "client.logInToServer": "Log in to {host} on this device.",
   "client.connectingTo": "Connecting to {host}…",
   "client.connecting": "Connecting…",

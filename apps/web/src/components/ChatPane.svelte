@@ -109,6 +109,7 @@
     onMenu,
     menuOpen = false,
     lost = false,
+    diskWarning,
     onHoldTalk,
     talking = false,
     onSend,
@@ -189,6 +190,8 @@
     // The connection is lost: only the menu (to the rail) and the title
     // take input (the rest would be lost).
     lost?: boolean;
+    // The server's disk is nearly full (admins).
+    diskWarning?: string;
     onHoldTalk?: (down: boolean) => void;
     // Really sending (also false after a window blur released the key).
     talking?: boolean;
@@ -1344,6 +1347,8 @@
     </div>
     {/if}
   </header>
+  <!-- No live region: its number changes each minute. -->
+  {#if diskWarning && !lost}<p class="disk">{diskWarning}</p>{/if}
   {@render stage?.()}
 
   {#if unread && lineAbove && !seekUnread && !barGone}
@@ -2254,6 +2259,15 @@
     padding: 0 8px 0 16px;
     border-bottom: 1px solid var(--border);
     color: var(--text-faint);
+  }
+  .disk {
+    flex-shrink: 0;
+    margin: 0;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--danger);
+    background: var(--bg-input);
+    color: var(--text);
+    font-size: 14px;
   }
   /* The title and topic give way when the header gets tight, not the icons. */
   header > :global(svg),

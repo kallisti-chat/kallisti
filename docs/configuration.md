@@ -56,6 +56,10 @@ brackets.
   backups, recordings, translation models. Uploads are not refused where
   the free space is unknown (some network volumes, and systems other than
   Linux and macOS).
+- Admins see a banner in the app when that disk has less than twice this
+  reserve free, until it has more than three times the reserve.
+  Not with an external Murmur server, nor where the free space is unknown.
+  Only the disk of `UPLOAD_DIR` is checked.
 - `UPLOAD_RANDOM_IMAGE_NAMES=1` (off by default): replace the original
   filenames of uploads (images, videos and other files) with 12 random
   hexadecimal characters and an extension.
