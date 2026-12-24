@@ -297,12 +297,14 @@ func run() error {
 	if cfg.BackupDir != "" {
 		go backup.Daily(cfg.DBPath, cfg.BackupDir, cfg.BackupKeep)
 	}
+	uploads, measureUploads := uploadTotal(db, metricsLn != nil)
 	go func() {
 		for range time.Tick(time.Minute) {
 			fileHandler.DeleteUnused()
 			hub.ArchiveIdleThreads()
 			hub.EndDuePolls()
 			cleanup(time.Now())
+			measureUploads()
 			if err := accounts.DeleteExpiredSessions(); err != nil {
 				slog.Error("delete expired sessions", "err", err)
 			}
@@ -365,7 +367,7 @@ func run() error {
 			Library: builtinServer.recordings, Redeem: builtinServer.recordingTokens.Redeem, MayDownload: builtinServer.srv.MayRecord,
 		})
 	}
-	defer serveMetrics(metricsLn, metrics.Handler(serverMetrics(cfg)))()
+	defer serveMetrics(metricsLn, metrics.Handler(serverMetrics(cfg, db, accounts, hub, builtinServer, uploads)))()
 	// /ws goes to the bridge, everything else to the web app.
 	mux.Handle("/", site.New(b, cfg.WebDir, brand))
 

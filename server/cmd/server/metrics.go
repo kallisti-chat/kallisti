@@ -9,10 +9,15 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"sync/atomic"
 	"time"
 
+	"kallisti.chat/server/internal/auth"
+	"kallisti.chat/server/internal/backup"
 	"kallisti.chat/server/internal/config"
 	"kallisti.chat/server/internal/metrics"
+	"kallisti.chat/server/internal/sidecar"
+	"kallisti.chat/server/internal/store"
 )
 
 // listenMetrics binds METRICS_LISTEN (empty: no listener).
@@ -58,15 +63,84 @@ func serveMetrics(ln net.Listener, h http.Handler) (stop func()) {
 	}
 }
 
-// serverMetrics are the numbers of /metrics.
-func serverMetrics(cfg config.Config) []metrics.Metric {
-	return []metrics.Metric{
-		{Name: "kallisti_database_bytes", Help: "Size of the database file with its -wal and -shm files, without backups.", Read: func(emit func(label string, value int64)) {
+// uploadTotal holds the size of the uploads, -1 when not known, and
+// sums once before it returns. measure sums again: the sum reads the whole
+// table, so not at each scrape. Not on: the database is never read.
+func uploadTotal(db *store.Store, on bool) (total *atomic.Int64, measure func()) {
+	total = new(atomic.Int64)
+	total.Store(-1)
+	measure = func() {
+		if !on {
+			return
+		}
+		n, err := db.UploadBytes()
+		if err != nil {
+			slog.Error("metrics: uploads", "err", err)
+			n = -1 // an old value would pass for a new one
+		}
+		total.Store(n)
+	}
+	measure()
+	return total, measure
+}
+
+// serverMetrics are the numbers of /metrics. b is nil with Murmur: what
+// only the voice server knows is left out then. uploads: -1 when not known.
+func serverMetrics(cfg config.Config, db *store.Store, accounts *auth.Service, hub *sidecar.Hub, b *builtin, uploads *atomic.Int64) []metrics.Metric {
+	type emit = func(label string, value int64)
+	out := []metrics.Metric{
+		{Name: "kallisti_messages_total", Help: "Chat messages stored, deleted ones included. Kept in the database: a restart does not reset it.", Read: func(emit emit) {
+			n, err := db.MessagesEver()
+			if err != nil {
+				slog.Error("metrics: messages", "err", err)
+				return
+			}
+			emit("", n)
+		}},
+		{Name: "kallisti_upload_storage_bytes", Help: "Size of the uploaded files the database lists, without previews, recordings, emoji and stickers. Updated every minute.", Read: func(emit emit) {
+			if n := uploads.Load(); n >= 0 {
+				emit("", n)
+			}
+		}},
+		{Name: "kallisti_database_bytes", Help: "Size of the database file with its -wal and -shm files, without backups.", Read: func(emit emit) {
 			if n, ok := databaseBytes(cfg.DBPath); ok {
 				emit("", n)
 			}
 		}},
+		{Name: "kallisti_last_backup_timestamp_seconds", Help: "Unix time at which the newest finished backup in BACKUP_DIR was started.", Read: func(emit emit) {
+			if at, ok := backup.Last(cfg.BackupDir); ok {
+				emit("", at.Unix())
+			}
+		}},
+		{Name: "kallisti_failed_logins_total", Help: "Logins refused for a wrong name, password or certificate since the start.", Read: func(emit emit) {
+			emit(`source="web"`, accounts.FailedLogins.Load())
+			if b != nil {
+				emit(`source="mumble"`, b.srv.FailedLogins.Load())
+			}
+		}},
+		{Name: "kallisti_rate_limited_total", Help: "Requests refused since the start because too many came in a short time.", Read: func(emit emit) {
+			emit(`limit="accounts"`, accounts.RateLimited.Load())
+			emit(`limit="chat"`, hub.ChatLimited.Load())
+			emit(`limit="api"`, hub.APILimited.Load())
+			if b != nil {
+				emit(`limit="mumble_login"`, b.srv.LoginsLimited.Load())
+			}
+		}},
 	}
+	if b == nil {
+		return out
+	}
+	var voice int // counted with those online, just before it is asked for
+	return append(out,
+		metrics.Metric{Name: "kallisti_people_online", Help: "People connected: an account once whatever its devices, a guest without an account once per connection.", Read: metrics.Value(func() int64 {
+			var online int
+			online, voice = b.srv.Counts()
+			return int64(online)
+		})},
+		metrics.Metric{Name: "kallisti_people_in_voice", Help: "People in a voice channel, muted ones included. The lobby and text channels do not count.", Read: metrics.Value(func() int64 { return int64(voice) })},
+		metrics.Metric{Name: "kallisti_streams", Help: "Streams started and not ended: screens and cameras, from browsers and OBS.", Read: metrics.Value(func() int64 {
+			return int64(len(b.streams.Streams()))
+		})})
 }
 
 // databaseBytes is what the database takes on disk.

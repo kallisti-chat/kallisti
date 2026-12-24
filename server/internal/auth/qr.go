@@ -243,6 +243,7 @@ func (a *Service) qrAnswer(w http.ResponseWriter, r *http.Request) {
 // on one of its own, before the session is looked up.
 func (a *Service) qrWait(w http.ResponseWriter, r *http.Request) {
 	if !a.qrWaits.allow(clientip.Of(r, a.TrustForwardedFor), qrWaitPerSecond, qrWaitBurst) {
+		a.RateLimited.Add(1)
 		sendError(w, http.StatusTooManyRequests, "asked too often, try again later")
 		return
 	}
