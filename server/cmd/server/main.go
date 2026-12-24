@@ -153,6 +153,7 @@ func run() error {
 		Dir:                  cfg.UploadDir,
 		MaxBytes:             cfg.UploadMaxBytes,
 		QuotaBytes:           cfg.UploadQuotaBytes,
+		FreeSpace:            files.FreeSpace,
 		Now:                  time.Now,
 		Redeem:               hub.RedeemUploadToken,
 		RedeemEmoji:          hub.RedeemEmojiToken,
@@ -287,6 +288,7 @@ func run() error {
 	})
 	// Ended sessions end their open connections.
 	accounts.Revoke = b.Revoke
+	go fileHandler.WatchSpace(time.Minute, hub.DiskSpace)
 
 	if cfg.BackupDir != "" {
 		go backup.Daily(cfg.DBPath, cfg.BackupDir, cfg.BackupKeep)

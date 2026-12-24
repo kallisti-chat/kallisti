@@ -19,6 +19,8 @@ export default {
   "client.connectionLostBanner": "Connexion perdue. Reconnexion…",
   "client.retryNow": "Réessayer maintenant",
   "client.reconnecting": "Reconnexion…",
+  "client.diskLow": "Disque du serveur presque plein : {free} libres. L'envoi de fichiers s'arrête à {reserve}.",
+  "client.diskStopped": "Disque du serveur presque plein : {free} libres. L'envoi de fichiers est arrêté.",
   "client.logInToServer": "Connecte-toi à {host} sur cet appareil.",
   "client.connectingTo": "Connexion à {host}…",
   "client.connecting": "Connexion…",

@@ -56,6 +56,9 @@ func assertNoUpload(t *testing.T, h *Handler) {
 	if len(h.reserved) != 0 {
 		t.Errorf("quota reservations left: %v", h.reserved)
 	}
+	if n := h.held; n != 0 {
+		t.Errorf("disk room still held: %d bytes", n)
+	}
 }
 
 func TestSavePreservesReadErrors(t *testing.T) {

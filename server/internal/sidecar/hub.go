@@ -105,6 +105,9 @@ type Voice interface {
 	GuestMayRead(channel uint32) bool
 	// UserBanned: a registered user is banned (it gets no pushes).
 	UserBanned(user uint32) bool
+	// UserIsAdmin: a registered user is an admin and not banned, also when
+	// it is not connected (the disk warning's push).
+	UserIsAdmin(user uint32) bool
 	Private() []PrivateChannel
 	// InPrivate: the user is a member of a private channel (also by its
 	// category), not counting staff.
@@ -348,6 +351,11 @@ type Hub struct {
 	stickers   []wireSticker
 	stickersMu sync.Mutex
 	slow       slowPosts // see slowmode.go
+	// The uploads' disk while it is nearly full (nil: it is not), and for
+	// how many checks (see disk.go).
+	diskMu     sync.Mutex
+	disk       *diskSpace
+	diskChecks int
 }
 
 // tokenKind: what an upload token is for. It is redeemed only as that
@@ -435,6 +443,7 @@ type Conn struct {
 	// correlation as errors from changeMessage. Results are requester-only.
 	editRequest string
 	editMessage int64
+	toldDisk    bool // that the disk is nearly full (under Hub.diskMu)
 }
 
 func (h *Hub) Connect() *Conn {
@@ -492,6 +501,7 @@ func (c *Conn) SetIdentity(id mumble.Identity) {
 	}
 	if becomesReady {
 		c.sendReady(id, c.hub.readyFor(id))
+		c.syncDisk(id)
 	}
 }
 
@@ -841,6 +851,7 @@ func (c *Conn) dispatch(user mumble.Identity, req request) {
 		return
 	case "resync":
 		c.resendReady(*id)
+		c.syncDisk(*id)
 		return
 	case "create-thread", "threads", "get-thread", "rename-thread", "archive-thread", "delete-thread", "follow-thread", "set-thread-archive":
 		c.threadRequest(*id, req)

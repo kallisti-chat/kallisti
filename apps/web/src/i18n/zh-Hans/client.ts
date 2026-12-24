@@ -19,6 +19,8 @@ export default {
   "client.connectionLostBanner": "连接已断开。正在重新连接…",
   "client.retryNow": "立即重试",
   "client.reconnecting": "正在重新连接…",
+  "client.diskLow": "服务器磁盘空间即将用尽：剩余 {free}。剩余 {reserve} 时停止上传。",
+  "client.diskStopped": "服务器磁盘空间即将用尽：剩余 {free}。上传已停止。",
   "client.logInToServer": "在此设备上登录 {host}。",
   "client.connectingTo": "正在连接到 {host}…",
   "client.connecting": "正在连接…",

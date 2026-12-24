@@ -47,6 +47,22 @@ brackets.
   in front of a Murmur it is read at each start.
 - `UPLOAD_DIR` (`uploads`), `UPLOAD_MAX_MB` (10 per file),
   `UPLOAD_QUOTA_MB` (100 per user per day).
+- Uploads to chats are refused when they would leave less than a tenth of
+  the disk of `UPLOAD_DIR` free (1 GiB on disks over 10 GiB). This leaves
+  room for the database and its backups if they are on the same disk. The
+  app shows an error, and the server logs a warning. Nothing is deleted:
+  free some space, and uploads work again. Other data is not checked and
+  can still fill the disk: previews, emoji, stickers, avatars, messages,
+  backups, recordings, translation models. Uploads are not refused where
+  the free space is unknown (some network volumes, and systems other than
+  Linux and macOS).
+- Admins see a banner in the app when that disk has less than twice this
+  reserve free, until it has more than three times the reserve.
+  Admins who are not in the web app get one push notification a minute
+  later (another one after a restart), if they turned these on and are not
+  on "do not disturb".
+  Not with an external Murmur server, nor where the free space is unknown.
+  Only the disk of `UPLOAD_DIR` is checked.
 - `UPLOAD_RANDOM_IMAGE_NAMES=1` (off by default): replace the original
   filenames of uploads (images, videos and other files) with 12 random
   hexadecimal characters and an extension.

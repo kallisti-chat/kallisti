@@ -61,7 +61,10 @@ type Handler struct {
 	MaxBytes         int64
 	// Bytes one author may upload in 24 hours.
 	QuotaBytes int64
-	Now        func() time.Time
+	// FreeSpace looks up dir's volume: uploads that would nearly fill it are
+	// refused (see space.go; nil: no check).
+	FreeSpace func(dir string) (free, total int64, err error)
+	Now       func() time.Time
 	// AuthorizeRead is the experimental private-room media gate for a link
 	// without a valid signature from FileLinks (nil: files are public). It
 	// runs before files are opened, also for previews, downloads, ranges
@@ -94,6 +97,12 @@ type Handler struct {
 
 	mu       sync.Mutex
 	reserved map[string]int64 // by author: bytes of uploads in progress
+
+	// See takeRoom.
+	roomMu        sync.Mutex
+	held          int64 // bytes of all uploads in progress
+	fullLogged    time.Time
+	unknownLogged bool
 }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -167,6 +176,12 @@ func (h *Handler) upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer release()
+	freeRoom, err := h.takeRoom(min(most, h.MaxBytes)) // save stops one byte later
+	if err != nil {
+		jsonError(w, "the server's disk is nearly full, please tell an admin", http.StatusInsufficientStorage)
+		return
+	}
+	defer freeRoom()
 	http.NewResponseController(w).SetReadDeadline(time.Now().Add(uploadTimeout))
 	key := randomKey()
 	dst := filepath.Join(h.Dir, key)
@@ -501,9 +516,15 @@ func (h *Handler) Save(author, name, ctype string, data []byte) (store.Upload, e
 		return store.Upload{}, err
 	}
 	defer release()
+	freeRoom, err := h.takeRoom(n)
+	if err != nil {
+		return store.Upload{}, err
+	}
+	defer freeRoom()
 	key := randomKey()
 	dst := filepath.Join(h.Dir, key)
 	if err := os.WriteFile(dst, data, 0o600); err != nil {
+		os.Remove(dst) // what a full disk still took
 		return store.Upload{}, err
 	}
 	media, tags := probe(bytes.NewReader(data), n, ctype)
