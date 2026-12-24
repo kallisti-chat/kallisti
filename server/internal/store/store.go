@@ -280,7 +280,7 @@ func Open(path string) (*Store, error) {
 	// behind it on the same connection).
 	dsn := "file:" + path + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)" +
 		"&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)" + walLimit
-	createPrivate(dsn)
+	createPrivate(path)
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, err

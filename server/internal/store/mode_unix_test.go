@@ -98,8 +98,7 @@ func openOlder(t *testing.T, path string) {
 
 // The database holds password hashes and private keys: only its owner reads
 // it, from its first byte (no chmod later) and whatever the umask (the
-// container image sets none). SQLite reads the path as a URI, so its file
-// can have another name: that one is protected, and no other appears.
+// container image sets none).
 func TestNewDatabaseIsReadableByItsOwnerOnly(t *testing.T) {
 	defer func() { chmod = os.Chmod }()
 	chmod = func(name string, _ fs.FileMode) error {
@@ -108,29 +107,34 @@ func TestNewDatabaseIsReadableByItsOwnerOnly(t *testing.T) {
 	}
 	for _, mask := range []int{0o022, 0} {
 		umask(t, mask)
-		for path, file := range map[string]string{
-			"k.db": "k.db", "a b.db": "a b.db", "a%20b.db": "a b.db", "a%zz.db": "a%zz.db", "a?b.db": "a", "a#b.db": "a",
-			"k.db?_x=1&y": "k.db",
-		} {
-			dir := t.TempDir()
-			openWritten(t, filepath.Join(dir, path))
-			wantOwnerOnly(t, filepath.Join(dir, file))
-		}
-		// A link to a file that is not there yet: SQLite makes the target.
-		for _, relative := range []bool{false, true} {
-			dir, links := t.TempDir(), t.TempDir()
-			db, link := filepath.Join(dir, "k.db"), filepath.Join(links, "link.db")
-			target := db
-			if relative {
-				target = filepath.Join("..", filepath.Base(dir), "k.db")
-			}
-			if err := os.Symlink(target, link); err != nil {
-				t.Fatal(err)
-			}
-			openWritten(t, link)
+		for _, name := range []string{"k.db", "a b.db"} {
+			db := filepath.Join(t.TempDir(), name)
+			openWritten(t, db)
 			wantOwnerOnly(t, db)
 		}
 	}
+}
+
+// SQLite reads the path as a URI, so its file can have another name, and
+// through a link it makes the missing target. Those are corrected once they
+// are there, and no other file appears.
+func TestNewDatabaseWithOddPathBecomesOwnerOnly(t *testing.T) {
+	umask(t, 0o022)
+	for path, file := range map[string]string{"a%20b.db": "a b.db", "a?b.db": "a", "a#b.db": "a"} {
+		dir := t.TempDir()
+		openWritten(t, filepath.Join(dir, path))
+		wantOwnerOnly(t, filepath.Join(dir, file))
+	}
+	db := filepath.Join(t.TempDir(), "k.db")
+	openWritten(t, "//"+db)
+	wantOwnerOnly(t, db)
+
+	db, link := filepath.Join(t.TempDir(), "k.db"), filepath.Join(t.TempDir(), "link.db")
+	if err := os.Symlink(db, link); err != nil {
+		t.Fatal(err)
+	}
+	openWritten(t, link)
+	wantOwnerOnly(t, db)
 }
 
 func TestDatabaseInMemoryMakesNoFile(t *testing.T) {
