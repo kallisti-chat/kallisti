@@ -79,6 +79,8 @@ type Config struct {
 	// The built web app, served from the same origin. Empty: not served
 	// (development, where Vite serves it).
 	WebDir string
+	// MetricsListen: host:port of the listener for /metrics. Empty: none.
+	MetricsListen string
 }
 
 // list splits a comma-separated value, trims and drops empty and repeated
@@ -271,6 +273,14 @@ func Parse(getenv func(string) string) (Config, error) {
 		return Config{}, errors.New("BACKUP_KEEP must be a positive integer")
 	}
 	c.WebDir = getenv("WEB_DIR")
+	if c.MetricsListen = getenv("METRICS_LISTEN"); c.MetricsListen != "" {
+		_, port, err := net.SplitHostPort(c.MetricsListen)
+		if n, ok := parsePort(port, 0); err != nil || !ok || n == 0 {
+			return Config{}, errors.New("METRICS_LISTEN must be host:port")
+		} else if n == c.ListenPort { // whatever the host: never on the web app's port
+			return Config{}, errors.New("METRICS_LISTEN needs another port than LISTEN_PORT")
+		}
+	}
 	c.DBPath = cmp.Or(getenv("DB_PATH"), "kallisti.db")
 	if getenv("TRANSLATION") != "0" {
 		if c.TranslationLanguages = list(getenv("TRANSLATION_LANGUAGES")); len(c.TranslationLanguages) == 0 {

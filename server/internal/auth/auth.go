@@ -16,6 +16,7 @@ import (
 	"net/netip"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -104,6 +105,8 @@ type Service struct {
 	// SetAvatar gives an account an avatar (a JPEG, see avatarimg), only
 	// if it has none if onlyIfNone. Nil: none.
 	SetAvatar func(acc store.Account, avatar []byte, onlyIfNone bool)
+	// Since the start, for the metrics.
+	FailedLogins, RateLimited atomic.Int64
 
 	logins, guests limiter
 	qr             qrGrants // see qr.go
@@ -645,9 +648,9 @@ func (a *Service) login(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &c) {
 		return
 	}
-	// Names longer than any account's: wrong at once, not counted.
+	// Names longer than any account's: wrong at once, no guess at a name.
 	if utf8.RuneCountInString(c.Name) > maxLoginName {
-		sendError(w, http.StatusUnauthorized, "wrong name or password")
+		a.wrongLogin(w)
 		return
 	}
 	// From other sites: a limit per account (guesses spread over their
@@ -660,6 +663,7 @@ func (a *Service) login(w http.ResponseWriter, r *http.Request) {
 			if full {
 				why = "too many logins from other sites right now, try again later or on the server's own site"
 			}
+			a.RateLimited.Add(1)
 			sendError(w, http.StatusTooManyRequests, why)
 			return
 		}
@@ -677,7 +681,7 @@ func (a *Service) login(w http.ResponseWriter, r *http.Request) {
 		if a.MumbleLogin != nil {
 			sendError(w, http.StatusForbidden, "log in with a Mumble registration on the server's own site")
 		} else {
-			sendError(w, http.StatusUnauthorized, "wrong name or password")
+			a.wrongLogin(w)
 		}
 		return
 	}
@@ -707,7 +711,7 @@ func (a *Service) login(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if !ok || err != nil || acc.Temporary || acc.PasswordHash == "" {
-		sendError(w, http.StatusUnauthorized, "wrong name or password")
+		a.wrongLogin(w)
 		return
 	}
 	if guarded {
@@ -964,6 +968,7 @@ func (a *Service) limited(w http.ResponseWriter, r *http.Request) bool {
 	if a.allow(r) {
 		return false
 	}
+	a.RateLimited.Add(1)
 	sendError(w, http.StatusTooManyRequests, "too many attempts, try again later")
 	return true
 }

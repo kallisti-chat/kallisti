@@ -145,6 +145,7 @@ func (s *Server) ServeConn(conn net.Conn, o Origin) {
 
 func (s *Server) identify(h hello, hash string, host netip.Addr, account *WebAccount) (identity, []byte) {
 	if s.logins.blocked(host) {
+		s.LoginsLimited.Add(1)
 		return identity{}, mumble.RejectFrame(pb.Reject_None, "Too many failed logins. Please try again later.")
 	}
 	if reject := s.bannedReject(host, hash); reject != nil {
@@ -165,6 +166,7 @@ func (s *Server) identify(h hello, hash string, host netip.Addr, account *WebAcc
 	}
 	wrongPassword := func() (identity, []byte) {
 		s.logins.failed(host)
+		s.FailedLogins.Add(1)
 		return identity{}, mumble.RejectFrame(pb.Reject_WrongUserPW, "Wrong certificate or password for existing user.")
 	}
 	// A Kallisti account's name and password: the account (as on the web,
@@ -209,6 +211,7 @@ func (s *Server) identify(h hello, hash string, host netip.Addr, account *WebAcc
 	}
 	if s.cfg.Password != "" && subtle.ConstantTimeCompare([]byte(h.password), []byte(s.cfg.Password)) != 1 {
 		s.logins.failed(host)
+		s.FailedLogins.Add(1)
 		return identity{}, mumble.RejectFrame(pb.Reject_WrongServerPW, "Wrong server password.")
 	}
 	if s.cfg.AllowGuest != nil && !s.cfg.AllowGuest() {

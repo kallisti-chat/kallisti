@@ -215,6 +215,107 @@ shows the server address
   at most 4096 pixels per side (larger streams are refused). Pictures above
   8 Mbit/s are dropped; at most 20 streams from OBS at once.
 
+## Metrics
+
+- `METRICS_LISTEN` (none: off): host:port of a listener of its own that
+  serves the server's totals at `/metrics`, in the Prometheus text format,
+  for Prometheus, Grafana and similar tools. Use another port than
+  `LISTEN_PORT`: the web app's port never serves them.
+
+**Keep it private.** It has no login: whoever reaches the port reads the
+numbers. Do not publish the port, and do not put it behind the reverse
+proxy. There are only totals, never a name, an address or a text, but on a
+very small server these say something about people too ("one person in
+voice").
+
+The numbers:
+
+- `kallisti_people_online`: people connected, from the web or with a Mumble
+  client. An account counts once, whatever its devices; a guest without an
+  account once per connection.
+- `kallisti_people_in_voice`: those in a voice channel, muted ones too. The
+  lobby and text channels do not count.
+- `kallisti_streams`: screens and cameras being shared, from browsers and
+  OBS. One person can have two.
+- `kallisti_messages_total`: chat messages ever stored, deleted ones too. It
+  goes on after a restart. On an old database, messages deleted before
+  Kallisti kept this count may be missing. A private Mumble text to or from a
+  guest without an account is not stored, so it is not in it.
+- `kallisti_upload_storage_bytes`: the uploaded files, without previews,
+  recordings, emoji and stickers. Updated every minute; missing while it
+  cannot be read.
+- `kallisti_database_bytes`: the database file with its `-wal` and `-shm`
+  files, without backups.
+- `kallisti_last_backup_timestamp_seconds`: when the newest finished copy in
+  `BACKUP_DIR` was started. Missing while there is none.
+- `kallisti_failed_logins_total`: logins with a wrong name, password or
+  certificate since the start, by `source`: `web` (the login form) or
+  `mumble` (the voice server). Wrong passwords elsewhere (changing it,
+  linking a login), QR logins, and tokens and keys do not count. While the
+  voice server refuses an address after too many failed logins, a web login
+  from there with a Mumble registration counts as `web`, whatever the
+  password.
+- `kallisti_rate_limited_total`: requests refused since the start because
+  too many came in a short time, by `limit`: `accounts` (login, sign-up and
+  the like), `chat`, `api` (the agent API and webhooks) and `mumble_login`
+  (addresses with too many failed logins on the voice server). Not in it:
+  limits on open connections, guest accounts and upload space, slow mode, and
+  what the voice server drops.
+
+With an existing Murmur, the numbers of people and streams, `mumble` and
+`mumble_login` are missing, and messages are only those Kallisti stores.
+
+Free disk space, memory and CPU are not here: Prometheus's node_exporter
+has them.
+
+Without containers, set `METRICS_LISTEN=127.0.0.1:9464` and let a
+Prometheus on the same machine read it:
+
+```yaml
+scrape_configs:
+  - job_name: kallisti
+    static_configs:
+      - targets: ["127.0.0.1:9464"]
+```
+
+With compose, Prometheus runs next to Kallisti and reaches it on their own
+network, so there is no `ports:` entry for 9464. Every container on that
+network can read it. Save this as
+`deploy/compose.metrics.yml` (inline `content` needs Docker Compose 2.23.1
+or later):
+
+```yaml
+services:
+  kallisti:
+    environment:
+      METRICS_LISTEN: ":9464"
+  prometheus:
+    image: docker.io/prom/prometheus:v3.17.0
+    restart: unless-stopped
+    configs:
+      - source: prometheus
+        target: /etc/prometheus/prometheus.yml
+    volumes:
+      - prometheus-data:/prometheus
+configs:
+  prometheus:
+    content: |
+      scrape_configs:
+        - job_name: kallisti
+          static_configs:
+            - targets: ["kallisti:9464"]
+volumes:
+  prometheus-data:
+```
+
+Then start both and, after a minute, ask Prometheus for a number:
+
+```sh
+docker compose -f deploy/compose.yml -f deploy/compose.metrics.yml up -d
+docker compose -f deploy/compose.yml -f deploy/compose.metrics.yml exec prometheus \
+  promtool query instant http://127.0.0.1:9090 kallisti_people_online
+```
+
 ## In front of an existing Murmur
 
 - `MUMBLE_HOST`: the Murmur server (this turns the built-in server off).

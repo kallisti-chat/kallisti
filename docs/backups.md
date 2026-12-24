@@ -38,6 +38,9 @@ before an update is gone (see [updating](updating.md)).
 Copy them to another machine as well: a backup on the same disk does not
 help when the disk fails.
 
+The time of the newest copy is also a [metric](configuration.md#metrics), for
+an alert when backups stop.
+
 ## Restore
 
 1. Stop Kallisti.
