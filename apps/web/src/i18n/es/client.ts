@@ -19,6 +19,8 @@ export default {
   "client.connectionLostBanner": "Se perdió la conexión. Reconectando…",
   "client.retryNow": "Reintentar ahora",
   "client.reconnecting": "Reconectando…",
+  "client.diskLow": "Disco del servidor casi lleno: {free} libres. Las subidas se detienen en {reserve}.",
+  "client.diskStopped": "Disco del servidor casi lleno: {free} libres. Las subidas están detenidas.",
   "client.logInToServer": "Inicia sesión en {host} en este dispositivo.",
   "client.connectingTo": "Conectando con {host}…",
   "client.connecting": "Conectando…",

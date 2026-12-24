@@ -80,6 +80,7 @@
   import { adminAction, badgeOf, mayDeleteUser, moderatorAction, myUserId, roleOf } from "../lib/roles";
   import { loginAction, mayChangeGuests, mayWrite, readOnlyNote } from "../lib/guests";
   import { mayPost } from "../lib/readOnly";
+  import { diskWarning } from "../lib/disk";
   import { missingVoiceApis, unsupportedVoiceMessage } from "../lib/voice/support";
   import { createTextView } from "../lib/textView.svelte";
   import { playPing } from "../lib/ping";
@@ -782,6 +783,7 @@
   // Text channels (Kallisti server only). Like Discord, open the first one
   // when they arrive, unless the user already picked something.
   const text = $derived(connection.text);
+  const diskNotice = $derived(text.disk ? diskWarning(text.disk) : undefined);
   const listenOnlyUsers = $derived(listenOnlySessions(server, text.listenOnly));
   $effect(() => connection.playback?.setListenOnly(listenOnlyUsers));
   // Recorded voice channels; staff record and download (see lib/recording).
@@ -2593,6 +2595,7 @@
     <ChatPane
       {...paneCommon}
       onMenu={phone ? paneCommon.onMenu : undefined}
+      diskWarning={phone ? diskNotice : undefined}
       compact
       title={th.name}
       topic={parent ? `#${parent.name}` : ""}
@@ -2647,6 +2650,7 @@
       {...chatCommon}
       {...(readOnly ? { onSend: undefined, onUpload: undefined, onSticker: undefined, onPoll: undefined } : {})}
       chatKey={chatKeyOf(view, channelId)}
+      diskWarning={diskNotice}
       {slow}
       {phone}
       {details}

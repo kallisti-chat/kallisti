@@ -19,6 +19,8 @@ export default {
   "client.connectionLostBanner": "接続が切れました。再接続中…",
   "client.retryNow": "今すぐ再試行",
   "client.reconnecting": "再接続中…",
+  "client.diskLow": "サーバーのディスクの空きがわずかです（残り {free}）。残り {reserve} でアップロードが停止します。",
+  "client.diskStopped": "サーバーのディスクの空きがわずかです（残り {free}）。アップロードは停止しています。",
   "client.logInToServer": "このデバイスで {host} にログインしてください。",
   "client.connectingTo": "{host} に接続中…",
   "client.connecting": "接続中…",
