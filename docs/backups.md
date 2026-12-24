@@ -35,8 +35,16 @@ The copies are consistent snapshots (SQLite `VACUUM INTO`) named after the
 time in UTC (`kallisti-20261015-171302.db`). The newest `BACKUP_KEEP` (7)
 stay: each start uses one place, so after a few restarts the copy from
 before an update is gone (see [updating](updating.md)).
-Copy them to another machine as well: a backup on the same disk does not
-help when the disk fails.
+
+A copy gets this name when it is finished. One that was cut off (the server
+was killed) has `.tmp` in its name, and the next backup removes it. Older
+versions gave it the name of a finished copy: do not restore a file that is
+empty or has a `-journal` file next to it. `PRAGMA integrity_check` alone
+does not find these: SQLite can turn them into an empty database and answer
+`ok`.
+
+Copy the backups to another machine as well: a backup on the same disk does
+not help when the disk fails.
 
 ## Restore
 

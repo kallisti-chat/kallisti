@@ -5,6 +5,7 @@ dist/
 *.db
 *.db-wal
 *.db-shm
+*.db.tmp*
 target/
 apps/desktop/src-tauri/gen/schemas/
 packages/devtools/mumble-client/out/
