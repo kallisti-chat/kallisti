@@ -224,6 +224,54 @@ shows the server address
   keeps its earlier default of 1 for common self-signed Murmur setups.
   Set it to 0 in `deploy/.env` when Murmur has a trusted certificate.
 
+## What the server logs about staff changes
+
+Changes by admins and moderators (those of single channels too) write one line
+each to the server's log, so that after an incident you can see what was
+changed and by whom:
+
+```
+2026/12/23 12:50:24 INFO staff change action=delete-webhook by=alice by_id=1 target=webhook:3 channel=2
+```
+
+Logged are roles, bans, kicks and time-outs; permissions and private channels;
+server and registration settings; invites, webhooks and recovery links; the
+logo, emoji and stickers; recordings started or stopped; and other people's
+registrations made, renamed or deleted. Not logged: refused requests; muting
+and moving people, and clearing their comments or avatars; a temporary
+channel's ACL, listen-only and read-only settings; and everyday changes such as
+creating, renaming and linking channels, topics, slow mode and pins. A channel
+that is private from the start, or a deleted one brought back as private, has no
+line. A category made private has one, and so has each later change of who
+sees a channel.
+
+Logged too are channels moved or deleted (not temporary ones), categories and
+threads deleted, and other people's messages deleted (not in direct chats).
+
+Read the lines with the one that fits your installation:
+
+```sh
+docker compose -f deploy/compose.yml logs kallisti | grep 'staff change'
+journalctl -u kallisti | grep 'staff change'
+kubectl -n <namespace> logs deployment/kallisti -c kallisti | grep 'staff change'
+```
+
+- `by_id` is the user's id on the voice server (0: SuperUser). Go by the id:
+  names can change or look alike. Without a registration there is `by_session`
+  (the connection's number) instead.
+- `saved=false`: the change works but could not be written to the database,
+  and may be gone after a restart.
+- `action=delete-account` with `registered=true`: the account is deleted, but
+  its registration on the voice server could not be.
+- A text channel has two numbers: its own (`channel`) and that of its voice
+  server channel (`voice`), which lines about permissions use.
+- The lines hold no tokens, addresses, message texts or ban reasons, and name
+  channels only by number. They do hold user names and who was banned: treat
+  the log as you treat the user list. Docker, the journal or the cluster
+  decides how long it is kept.
+- Two changes made in the same moment can be logged in the other order.
+- With an existing Murmur, changes made in Murmur are in Murmur's own log.
+
 ## Development
 
 - `VITE_PROXY_URL` (web client, build time): the WebSocket address of another

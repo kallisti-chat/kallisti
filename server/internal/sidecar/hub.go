@@ -29,6 +29,7 @@ import (
 	"kallisti.chat/server/internal/msgrules"
 	"kallisti.chat/server/internal/mumble"
 	"kallisti.chat/server/internal/push"
+	"kallisti.chat/server/internal/stafflog"
 	"kallisti.chat/server/internal/store"
 )
 
@@ -289,6 +290,7 @@ type Hub struct {
 	categories []wireCategory
 	mu         sync.Mutex
 	// One channel change at a time: store, reload and broadcast in order.
+	// Also of some settings, so that a change is told from none.
 	manageMu sync.Mutex
 	// Guest messages of this run: message id -> voice server session (see
 	// wrote).
@@ -364,8 +366,10 @@ const (
 )
 
 type uploadToken struct {
-	kind    tokenKind
-	author  string
+	kind   tokenKind
+	author string
+	// Who that is, for the kinds only staff get.
+	by      mumble.Identity
 	emoji   string         // emojiToken, userEmojiToken: its name
 	user    uint32         // userEmojiToken
 	sticker *store.Sticker // stickerToken: the sticker to add
@@ -1631,6 +1635,10 @@ func (h *Hub) issueUploadToken(author, emoji string) string {
 }
 
 func (h *Hub) issueToken(t uploadToken) string {
+	switch t.kind {
+	case emojiToken, stickerToken, logoToken, webhookPictureToken:
+		t.by = h.userNamed(t.author)
+	}
 	b := make([]byte, 24)
 	rand.Read(b)
 	token := hex.EncodeToString(b)
@@ -1682,12 +1690,25 @@ func textChannelName(raw string) (string, bool) {
 	return name, channelNameChars.MatchString(name)
 }
 
+// userNamed is the connected user with this name. Not under h.mu.
+func (h *Hub) userNamed(name string) mumble.Identity {
+	by := mumble.Identity{Name: name}
+	h.eachReady(func(_ *Conn, id mumble.Identity) {
+		if id.Name == name {
+			by = id
+		}
+	})
+	return by
+}
+
 const maxTopicLength = 200
 
 // manage changes the text channels and categories (see mayManage) and
 // sends everyone the new list.
 func (c *Conn) manage(id mumble.Identity, req request) {
 	h := c.hub
+	var line stafflog.Line
+	defer line.Write()
 	// Authorized with the lock held: a channel moved meanwhile is checked
 	// in its new category.
 	h.manageMu.Lock()
@@ -1780,6 +1801,16 @@ func (c *Conn) manage(id mumble.Identity, req request) {
 	case err != nil:
 		c.manageError("cannot change the channel")
 		return
+	}
+	// The hub still has the channels as they were.
+	target, voice := fmt.Sprintf("channel:%d", req.Channel), h.mirrorOf(req.Channel)
+	switch {
+	case req.Type == "delete-channel" && h.channelExists(req.Channel): // not one deleted before
+		line.Set(id, req.Type, target, "voice", voice)
+	case req.Type == "delete-category":
+		line.Set(id, req.Type, fmt.Sprintf("category:%d", req.Category))
+	case req.Type == "set-category" && h.categoryOf(req.Channel) != req.Category:
+		line.Set(id, req.Type, target, "voice", voice, "category", req.Category)
 	}
 	if err := h.syncMirrors(private); err != nil {
 		slog.Error("text channel mirrors", "err", err)

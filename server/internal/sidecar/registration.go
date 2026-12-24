@@ -3,10 +3,13 @@ package sidecar
 import (
 	"crypto/rand"
 	"encoding/base64"
+	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
 	"kallisti.chat/server/internal/mumble"
+	"kallisti.chat/server/internal/stafflog"
 	"kallisti.chat/server/internal/store"
 )
 
@@ -28,7 +31,15 @@ func (c *Conn) registrationRequest(id mumble.Identity, req request) {
 	}
 	switch req.Type {
 	case "set-invite-only":
+		var line stafflog.Line
+		defer line.Write()
+		h.manageMu.Lock()
+		defer h.manageMu.Unlock()
+		was, err := h.store.InviteOnly()
 		if !fail(h.store.SetInviteOnly(req.On)) {
+			if err != nil || was != req.On { // unchanged: no line
+				line.Set(id, "set-invite-only", "server", "on", req.On)
+			}
 			h.broadcast(map[string]any{"type": "invite-only", "on": req.On})
 		}
 		return
@@ -45,13 +56,20 @@ func (c *Conn) registrationRequest(id mumble.Identity, req request) {
 		if req.Seconds != 0 {
 			i.Expires = now.Add(time.Duration(req.Seconds) * time.Second).UnixMilli()
 		}
-		if fail(h.store.AddRegistrationInvite(token, i)) {
+		invite, err := h.store.AddRegistrationInvite(token, i)
+		if fail(err) {
 			return
 		}
+		stafflog.Change(id, "create-registration-invite", fmt.Sprintf("registration-invite:%d", invite),
+			"max_uses", req.Uses, "duration", stafflog.Duration(time.Duration(req.Seconds)*time.Second))
 		c.send(map[string]any{"type": "registration-invite-created", "token": token})
 	case "delete-registration-invite":
-		if fail(h.store.DeleteRegistrationInvite(req.Invite)) {
-			return
+		// Gone already is not a failure: the list says so.
+		if err := h.store.DeleteRegistrationInvite(req.Invite); !errors.Is(err, store.ErrNotFound) {
+			if fail(err) {
+				return
+			}
+			stafflog.Change(id, "delete-registration-invite", fmt.Sprintf("registration-invite:%d", req.Invite))
 		}
 	}
 	list, err := h.store.RegistrationInvites()

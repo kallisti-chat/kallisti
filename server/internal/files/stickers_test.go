@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"kallisti.chat/server/internal/mumble"
 	"kallisti.chat/server/internal/store"
 )
 
@@ -16,8 +17,8 @@ func setupStickers(t *testing.T) (*httptest.Server, *store.Store, *int) {
 	t.Helper()
 	_, s, h := setupHandler(t, 1<<20)
 	changes := 0
-	h.RedeemSticker = func(token string) (store.Sticker, bool) {
-		return store.Sticker{Name: "wave", Description: "Hi", Emoji: "👋", Pack: "hello", Author: "alice"}, token == "good"
+	h.RedeemSticker = func(token string) (store.Sticker, mumble.Identity, bool) {
+		return store.Sticker{Name: "wave", Description: "Hi", Emoji: "👋", Pack: "hello", Author: "alice"}, mumble.Identity{Name: "alice"}, token == "good"
 	}
 	h.OnSticker = func() { changes++ }
 	srv := httptest.NewServer(h)

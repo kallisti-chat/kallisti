@@ -52,10 +52,11 @@ func registrationHash(token string) string {
 	return hex.EncodeToString(h[:])
 }
 
-func (s *Store) AddRegistrationInvite(token string, i RegistrationInvite) error {
-	_, err := s.db.Exec(`INSERT INTO registration_invites (token_hash, creator, created_at, expires_at, max_uses)
-		VALUES (?, ?, ?, ?, ?)`, registrationHash(token), i.Creator, i.Created, i.Expires, i.MaxUses)
-	return err
+// AddRegistrationInvite keeps an invite by its token's hash and gives its id.
+func (s *Store) AddRegistrationInvite(token string, i RegistrationInvite) (id int64, err error) {
+	err = s.db.QueryRow(`INSERT INTO registration_invites (token_hash, creator, created_at, expires_at, max_uses)
+		VALUES (?, ?, ?, ?, ?) RETURNING id`, registrationHash(token), i.Creator, i.Created, i.Expires, i.MaxUses).Scan(&id)
+	return id, err
 }
 
 func (s *Store) RegistrationInvites() ([]RegistrationInvite, error) {
@@ -75,9 +76,9 @@ func (s *Store) RegistrationInvites() ([]RegistrationInvite, error) {
 	return out, rows.Err()
 }
 
+// DeleteRegistrationInvite revokes an invite (ErrNotFound: there was none).
 func (s *Store) DeleteRegistrationInvite(id int64) error {
-	_, err := s.db.Exec(`DELETE FROM registration_invites WHERE id = ?`, id)
-	return err
+	return rowChanged(s.db.Exec(`DELETE FROM registration_invites WHERE id = ?`, id))
 }
 
 // admit applies the policy: open admits everyone, an invitation is neither

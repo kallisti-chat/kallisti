@@ -4,12 +4,15 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 
 	"kallisti.chat/server/internal/mumble"
+	"kallisti.chat/server/internal/stafflog"
 	"kallisti.chat/server/internal/store"
 )
 
@@ -59,6 +62,8 @@ func (c *Conn) sendWebhooks(channel int64) {
 // remove-webhook-picture.
 func (c *Conn) webhookRequest(id mumble.Identity, req request) {
 	h := c.hub
+	var line stafflog.Line
+	defer line.Write() // after the unlock
 	// As channel management: a channel deleted meanwhile gets no webhook.
 	h.manageMu.Lock()
 	defer h.manageMu.Unlock()
@@ -97,25 +102,36 @@ func (c *Conn) webhookRequest(id mumble.Identity, req request) {
 			c.manageError("cannot make the webhook")
 			return
 		}
+		line.Set(id, "create-webhook", fmt.Sprintf("webhook:%d", w.ID), "channel", channel)
 		c.send(map[string]any{"type": "webhook-created", "channel": channel, "id": w.ID, "token": token})
 	case "rename-webhook":
+		list, _ := h.store.Webhooks(channel) // not read: logged as a change
+		same := slices.ContainsFunc(list, func(w store.Webhook) bool { return w.ID == req.Webhook && w.Name == name })
 		if _, err := h.store.RenameWebhook(req.Webhook, name); err != nil {
 			c.manageError("no such webhook")
 			return
+		}
+		if !same {
+			line.Set(id, "rename-webhook", fmt.Sprintf("webhook:%d", req.Webhook), "channel", channel)
 		}
 	case "delete-webhook":
 		if _, err := h.store.DeleteWebhook(req.Webhook); err != nil {
 			c.manageError("no such webhook")
 			return
 		}
+		line.Set(id, "delete-webhook", fmt.Sprintf("webhook:%d", req.Webhook), "channel", channel)
 		h.webhookLimits.forget(req.Webhook)
 	case "webhook-picture-token":
 		c.send(map[string]any{"type": "upload-token", "token": h.issueToken(uploadToken{kind: webhookPictureToken, author: id.Name, webhook: req.Webhook})})
 		return
 	case "remove-webhook-picture":
-		if _, err := h.store.SetWebhookPicture(req.Webhook, nil, h.now()); err != nil {
+		had, err := h.store.RemoveWebhookPicture(req.Webhook)
+		if err != nil {
 			c.manageError("no such webhook")
 			return
+		}
+		if had {
+			line.Set(id, "remove-webhook-picture", fmt.Sprintf("webhook:%d", req.Webhook), "channel", channel)
 		}
 		h.WebhookPictureChanged(req.Webhook)
 	}
@@ -123,10 +139,10 @@ func (c *Conn) webhookRequest(id mumble.Identity, req request) {
 }
 
 // RedeemWebhookPictureToken says which webhook's picture a token uploads
-// (once, before it expires).
-func (h *Hub) RedeemWebhookPictureToken(token string) (webhook int64, ok bool) {
+// (once, before it expires) and who asked for it.
+func (h *Hub) RedeemWebhookPictureToken(token string) (webhook int64, by mumble.Identity, ok bool) {
 	t, ok := h.redeem(token, webhookPictureToken)
-	return t.webhook, ok
+	return t.webhook, t.by, ok
 }
 
 // WebhookPictureChanged tells everyone a webhook's picture changed (set or

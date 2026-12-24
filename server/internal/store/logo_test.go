@@ -40,4 +40,7 @@ func TestServerLogo(t *testing.T) {
 	if v, _ := s.LogoVersion(); v != "" {
 		t.Fatalf("after delete %q", v)
 	}
+	if err := s.DeleteLogo(); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("delete none: %v", err)
+	}
 }

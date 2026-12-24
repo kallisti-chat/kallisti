@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"regexp"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"kallisti.chat/server/internal/mumble"
+	"kallisti.chat/server/internal/stafflog"
 	"kallisti.chat/server/internal/store"
 )
 
@@ -105,11 +107,14 @@ func (c *Conn) createInvite(id mumble.Identity, req request) {
 	if req.Seconds > 0 {
 		inv.ExpiresAt = now.Add(time.Duration(req.Seconds) * time.Second)
 	}
-	if _, err := c.hub.store.AddInvite(inviteHash(token), inv); err != nil {
+	added, err := c.hub.store.AddInvite(inviteHash(token), inv)
+	if err != nil {
 		slog.Error("add invite", "err", err)
 		c.manageError("cannot make the invite link")
 		return
 	}
+	stafflog.Change(id, "create-invite", fmt.Sprintf("invite:%d", added.ID), "voice", req.Voice,
+		"max_uses", req.Uses, "duration", stafflog.Duration(time.Duration(req.Seconds)*time.Second))
 	c.send(map[string]any{"type": "invite-created", "voice": req.Voice, "token": token})
 	c.sendInvites(req.Voice)
 }
@@ -123,10 +128,13 @@ func (c *Conn) deleteInvite(id mumble.Identity, req request) {
 	if !c.mayInvite(id, channel) {
 		return
 	}
-	if _, err := c.hub.store.DeleteInvite(req.Invite); err != nil {
+	deleted, err := c.hub.store.DeleteInvite(req.Invite)
+	if err != nil {
 		c.manageError("no such invite link")
 		return
 	}
+	// Not channel, if another invite got the id meanwhile.
+	stafflog.Change(id, "delete-invite", fmt.Sprintf("invite:%d", req.Invite), "voice", deleted)
 	c.sendInvites(channel)
 }
 

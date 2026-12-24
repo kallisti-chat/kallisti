@@ -3,6 +3,8 @@ package mumbled
 import (
 	"errors"
 	"slices"
+
+	"kallisti.chat/server/internal/stafflog"
 )
 
 // Captcha (Kallisti, not Mumble): a saved server setting, changed by
@@ -25,11 +27,14 @@ func (s *Server) SetCaptcha(actor uint32, level string) error {
 	if i < 0 {
 		return errors.New("unknown level")
 	}
+	var line stafflog.Line
+	defer line.Write()
 	s.saveMu.Lock()
 	defer s.saveMu.Unlock()
 	s.mu.Lock()
 	u := s.state.Users[actor]
 	admin := u != nil && s.isAdmin(u)
+	by, old := u.identity(), s.state.Captcha
 	s.mu.Unlock()
 	if !admin {
 		return errors.New("only admins change this setting")
@@ -38,6 +43,9 @@ func (s *Server) SetCaptcha(actor uint32, level string) error {
 		if err := s.cfg.DB.setMeta("captcha", uint32(i)); err != nil {
 			return err
 		}
+	}
+	if old != uint32(i) {
+		line.Set(by, "set-captcha", "server", "level", level)
 	}
 	s.mu.Lock()
 	s.state.Captcha = uint32(i)

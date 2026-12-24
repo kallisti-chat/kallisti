@@ -16,6 +16,7 @@ import (
 	"kallisti.chat/server/internal/mumble"
 	"kallisti.chat/server/internal/mumble/pb"
 	"kallisti.chat/server/internal/names"
+	"kallisti.chat/server/internal/stafflog"
 )
 
 // selfState applies a client's own mute and deafen change, with Mumble's
@@ -415,11 +416,11 @@ func (s *Server) notSaved(actor uint32, what string, err error) {
 
 // save writes channel changes after the state changed. Callers hold
 // saveMu (not mu), so saves keep the order of the changes. actor: see
-// notSaved.
-func (s *Server) save(actor uint32, channels []*Channel, removed []uint32, lastID uint32) {
+// notSaved. false: it was not saved (true without a database).
+func (s *Server) save(actor uint32, channels []*Channel, removed []uint32, lastID uint32) bool {
 	db := s.cfg.DB
 	if db == nil {
-		return
+		return true
 	}
 	var failed error
 	for _, ch := range channels {
@@ -434,16 +435,19 @@ func (s *Server) save(actor uint32, channels []*Channel, removed []uint32, lastI
 	if failed != nil {
 		s.notSaved(actor, "saving channels", failed)
 	}
+	return failed == nil
 }
 
 func (s *Server) channelStateMsg(c *client, m *pb.ChannelState) {
+	var line stafflog.Line
+	defer line.Write()
 	m.Description = optionalPlainText(m.Description)
 	s.saveMu.Lock()
 	defer s.saveMu.Unlock()
 	if m.ChannelId == nil {
 		s.createChannel(c, m)
 	} else {
-		s.editChannel(c, m)
+		s.editChannel(c, m, &line)
 	}
 }
 
@@ -506,7 +510,8 @@ func (s *Server) createChannel(c *client, m *pb.ChannelState) {
 	s.save(c.session, save, nil, lastID)
 }
 
-func (s *Server) editChannel(c *client, m *pb.ChannelState) {
+// editChannel sets the line only for a move: other permissions apply then.
+func (s *Server) editChannel(c *client, m *pb.ChannelState, line *stafflog.Line) {
 	s.mu.Lock()
 	id := m.GetChannelId()
 	ch := s.state.Channels[id]
@@ -538,6 +543,7 @@ func (s *Server) editChannel(c *client, m *pb.ChannelState) {
 			return
 		}
 	}
+	by, parent, temporary := actor.identity(), ch.Parent, ch.Temporary
 	edit := ChannelEdit{Name: m.Name, Description: m.Description, Position: m.Position, Parent: m.Parent}
 	if err := s.state.EditChannel(id, edit); err != nil {
 		s.mu.Unlock()
@@ -576,10 +582,15 @@ func (s *Server) editChannel(c *client, m *pb.ChannelState) {
 		}
 	}
 	s.mu.Unlock()
-	s.save(c.session, save, nil, 0)
+	saved := s.save(c.session, save, nil, 0)
+	if m.Parent != nil && m.GetParent() != parent && !temporary {
+		line.Set(by, "move-channel", voiceTarget(id), markSaved(saved, "from", parent, "to", m.GetParent())...)
+	}
 }
 
 func (s *Server) channelRemoveMsg(c *client, m *pb.ChannelRemove) {
+	var line stafflog.Line
+	defer line.Write()
 	s.saveMu.Lock()
 	defer s.saveMu.Unlock()
 	s.mu.Lock()
@@ -598,9 +609,13 @@ func (s *Server) channelRemoveMsg(c *client, m *pb.ChannelRemove) {
 		return
 	}
 	private := slices.ContainsFunc(s.state.Subtree(m.GetChannelId()), func(id uint32) bool { return isPrivate(s.state.Channels[id]) })
+	by, temporary := actor.identity(), s.state.Channels[m.GetChannelId()].Temporary
 	removed := s.removeChannelLocked(m.GetChannelId(), c.session)
 	s.mu.Unlock()
-	s.save(c.session, nil, removed, 0)
+	saved := s.save(c.session, nil, removed, 0)
+	if len(removed) > 0 && !temporary {
+		line.Set(by, "delete-channel", voiceTarget(m.GetChannelId()), markSaved(saved, "count", len(removed))...)
+	}
 	if private {
 		s.privateChanged()
 	}
@@ -799,6 +814,8 @@ func (s *Server) checkText(session uint32, channels []uint32) error {
 // registerMsg registers a user with its certificate: itself (SelfRegister)
 // or another user (Register).
 func (s *Server) registerMsg(c *client, m *pb.UserState) {
+	var line stafflog.Line
+	defer line.Write()
 	s.saveMu.Lock()
 	defer s.saveMu.Unlock()
 	s.mu.Lock()
@@ -828,6 +845,7 @@ func (s *Server) registerMsg(c *client, m *pb.UserState) {
 	case s.cfg.DB == nil:
 		err = deny(pb.PermissionDenied_Text, "this server does not register users")
 	}
+	by, other := actor.identity(), u != actor
 	name, hash := u.Name, u.Hash
 	s.mu.Unlock()
 	// Database queries: not under mu.
@@ -846,6 +864,9 @@ func (s *Server) registerMsg(c *client, m *pb.UserState) {
 		slog.Warn("registering a user", "err", err) // for example a name taken just now
 		c.deny(deny(pb.PermissionDenied_Text, "registration failed"))
 		return
+	}
+	if other { // registering oneself is no change by staff
+		line.Set(by, "register-user", stafflog.User(registration(id)), "name", name)
 	}
 	defer s.userChanged(id, name) // after the state: online as registered when told
 	s.mu.Lock()

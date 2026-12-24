@@ -4,10 +4,12 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
 	"kallisti.chat/server/internal/mumble"
+	"kallisti.chat/server/internal/stafflog"
 	"kallisti.chat/server/internal/store"
 )
 
@@ -25,6 +27,8 @@ func (c *Conn) recoveryLink(id mumble.Identity, user uint32) {
 		c.manageError("this needs the built-in Mumble server")
 		return
 	}
+	var line stafflog.Line
+	defer line.Write() // after the unlock
 	h.linkMu.Lock()
 	defer h.linkMu.Unlock()
 	name, claim, err := h.voice.MayRecover(id.Session, user)
@@ -44,7 +48,7 @@ func (c *Conn) recoveryLink(id mumble.Identity, user uint32) {
 			fail(err)
 			return
 		}
-		slog.Info("claim link made", "admin", id.Name, "user", name)
+		line.Set(id, "recovery-link", fmt.Sprintf("user:%d", user), "name", name, "kind", "claim")
 		c.send(map[string]any{"type": "recovery-link", "user": user, "token": token})
 		return
 	}
@@ -61,6 +65,6 @@ func (c *Conn) recoveryLink(id mumble.Identity, user uint32) {
 		fail(err)
 		return
 	}
-	slog.Info("recovery link made", "admin", id.Name, "account", acc.Name)
+	line.Set(id, "recovery-link", fmt.Sprintf("user:%d", user), "name", acc.Name, "kind", "recovery")
 	c.send(map[string]any{"type": "recovery-link", "user": user, "token": token})
 }

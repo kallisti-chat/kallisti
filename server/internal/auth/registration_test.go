@@ -40,7 +40,7 @@ func TestInviteOnlyAccountsGuestsAndExistingLogins(t *testing.T) {
 	if resp, _ := post(t, srv, "/api/login", creds, nil); resp.StatusCode != http.StatusOK {
 		t.Fatalf("existing login: %d", resp.StatusCode)
 	}
-	if err := a.Store.AddRegistrationInvite("valid", store.RegistrationInvite{Creator: "admin", Created: a.Now().UnixMilli(), MaxUses: 1}); err != nil {
+	if _, err := a.Store.AddRegistrationInvite("valid", store.RegistrationInvite{Creator: "admin", Created: a.Now().UnixMilli(), MaxUses: 1}); err != nil {
 		t.Fatal(err)
 	}
 	resp, v := post(t, srv, "/api/accounts", map[string]string{"name": "invited", "password": "longpassword", "invite": "valid"}, nil)
@@ -70,7 +70,7 @@ func TestInviteOnlyFederatedSignupAndExistingLogin(t *testing.T) {
 	if resp, _ := b.do("POST", "/api/fedi/signup", map[string]string{"name": "alice"}); resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("uninvited: %d", resp.StatusCode)
 	}
-	if err := a.Store.AddRegistrationInvite("fedi", store.RegistrationInvite{Creator: "admin", Created: time.Now().UnixMilli(), MaxUses: 1}); err != nil {
+	if _, err := a.Store.AddRegistrationInvite("fedi", store.RegistrationInvite{Creator: "admin", Created: time.Now().UnixMilli(), MaxUses: 1}); err != nil {
 		t.Fatal(err)
 	}
 	resp, v := b.do("POST", "/api/fedi/signup", map[string]string{"name": "alice", "invite": "fedi"})
@@ -107,7 +107,7 @@ func TestInviteOnlyFederatedSignupPreservesHandoffConsent(t *testing.T) {
 	if err := a.Store.SetInviteOnly(true); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.Store.AddRegistrationInvite("handoff", store.RegistrationInvite{Creator: "admin", Created: a.Now().UnixMilli(), MaxUses: 1}); err != nil {
+	if _, err := a.Store.AddRegistrationInvite("handoff", store.RegistrationInvite{Creator: "admin", Created: a.Now().UnixMilli(), MaxUses: 1}); err != nil {
 		t.Fatal(err)
 	}
 	b := newBrowser(t, srv)
@@ -139,7 +139,7 @@ func TestRegistrationInviteDoesNotBypassBrowserCheck(t *testing.T) {
 	if err := a.Store.SetInviteOnly(true); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.Store.AddRegistrationInvite("valid", store.RegistrationInvite{Creator: "admin", Created: a.Now().UnixMilli(), MaxUses: 1}); err != nil {
+	if _, err := a.Store.AddRegistrationInvite("valid", store.RegistrationInvite{Creator: "admin", Created: a.Now().UnixMilli(), MaxUses: 1}); err != nil {
 		t.Fatal(err)
 	}
 	body := map[string]string{"name": "alice", "password": "longpassword", "invite": "valid"}

@@ -9,6 +9,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"kallisti.chat/server/internal/mumble"
 	"kallisti.chat/server/internal/mumble/pb"
+	"kallisti.chat/server/internal/stafflog"
 )
 
 // BanEntry refuses connections by address range, by certificate, or both.
@@ -87,6 +88,9 @@ func (s *Server) Ban(actor, session uint32, reason string, d time.Duration) erro
 // removeUser kicks or bans (for d, 0: forever); it returns the missing
 // permission, or whether it was done.
 func (s *Server) removeUser(actorSession uint32, m *pb.UserRemove, d time.Duration) (missing Perm, done bool) {
+	// Here, not in Ban: Mumble clients do not pass there.
+	var line stafflog.Line
+	defer line.Write()
 	s.saveMu.Lock()
 	defer s.saveMu.Unlock()
 	s.mu.Lock()
@@ -146,6 +150,10 @@ func (s *Server) removeUser(actorSession uint32, m *pb.UserRemove, d time.Durati
 			bans = append(bans, entries(o)...)
 		}
 	}
+	by, target, name := actor.identity(), stafflog.User(u.identity()), u.Name
+	// What the ban is by, never the address or certificate themselves.
+	address := slices.ContainsFunc(bans, func(b BanEntry) bool { return b.Prefix.IsValid() })
+	certificate := slices.ContainsFunc(bans, func(b BanEntry) bool { return b.Hash != "" })
 	// Every session of the account goes (see textonly.go).
 	for _, o := range append(s.siblingsLocked(u), u) {
 		s.kickLocked(o.Session, actorSession, m.GetReason(), bans != nil)
@@ -156,8 +164,12 @@ func (s *Server) removeUser(actorSession uint32, m *pb.UserRemove, d time.Durati
 		bans = s.publishBans(append(slices.Clone(s.currentBans()), bans...))
 	}
 	s.mu.Unlock()
-	if bans != nil {
-		s.saveBans(actorSession, bans)
+	if bans == nil {
+		line.Set(by, "kick", target, "name", name)
+	} else {
+		saved := s.saveBans(actorSession, bans)
+		line.Set(by, "ban", target, markSaved(saved, "name", name, "duration", stafflog.Duration(d),
+			"address", address, "certificate", certificate)...)
 	}
 	return 0, true
 }
@@ -176,9 +188,9 @@ func (s *Server) currentBans() []BanEntry {
 }
 
 // setBans replaces the ban list without expired bans, and saves it.
-// Callers hold saveMu.
-func (s *Server) setBans(actor uint32, bans []BanEntry) {
-	s.saveBans(actor, s.publishBans(bans))
+// Callers hold saveMu. false: it was not saved (true without a database).
+func (s *Server) setBans(actor uint32, bans []BanEntry) bool {
+	return s.saveBans(actor, s.publishBans(bans))
 }
 
 // publishBans replaces the ban list without expired bans and returns it.
@@ -190,13 +202,15 @@ func (s *Server) publishBans(bans []BanEntry) []BanEntry {
 	return bans
 }
 
-func (s *Server) saveBans(actor uint32, bans []BanEntry) {
+func (s *Server) saveBans(actor uint32, bans []BanEntry) bool {
 	if s.cfg.DB == nil {
-		return
+		return true
 	}
-	if err := s.cfg.DB.SaveBans(bans); err != nil {
+	err := s.cfg.DB.SaveBans(bans)
+	if err != nil {
 		s.notSaved(actor, "saving bans", err)
 	}
+	return err == nil
 }
 
 // maxBans limits the list a client can set.
@@ -205,6 +219,8 @@ const maxBans = 5000
 // banListMsg shows the ban list (Ban in root) or replaces it (Write in
 // root too: moderators must not ban admins or everyone at once).
 func (s *Server) banListMsg(c *client, m *pb.BanList) {
+	var line stafflog.Line
+	defer line.Write()
 	s.saveMu.Lock()
 	defer s.saveMu.Unlock()
 	need := Ban
@@ -214,6 +230,7 @@ func (s *Server) banListMsg(c *client, m *pb.BanList) {
 	s.mu.Lock()
 	actor := s.state.Users[c.session]
 	allowed := actor != nil && s.state.Has(actor, 0, need)
+	by := actor.identity()
 	s.mu.Unlock()
 	if !allowed {
 		c.denyPerm(need, 0)
@@ -255,7 +272,12 @@ func (s *Server) banListMsg(c *client, m *pb.BanList) {
 		seen[b] = true
 		bans = append(bans, b)
 	}
-	s.setBans(c.session, bans)
+	old := s.currentBans()
+	saved := s.setBans(c.session, bans)
+	// Clients send the whole list back, also unchanged.
+	if added, removed := banChanges(old, s.currentBans()); added+removed > 0 {
+		line.Set(by, "set-ban-list", "server", markSaved(saved, "added", added, "removed", removed, "total", len(s.currentBans()))...)
+	}
 }
 
 // parseBanStart reads Qt's ISO dates (UTC, often without a zone).

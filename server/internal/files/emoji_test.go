@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"kallisti.chat/server/internal/mumble"
 	"kallisti.chat/server/internal/store"
 )
 
@@ -20,7 +21,9 @@ func setupEmoji(t *testing.T) (*httptest.Server, *store.Store, *int) {
 	t.Helper()
 	_, s, h := setupHandler(t, 1<<20)
 	changes := 0
-	h.RedeemEmoji = func(token string) (string, string, bool) { return "alice", "party", token == "good" }
+	h.RedeemEmoji = func(token string) (mumble.Identity, string, bool) {
+		return mumble.Identity{Name: "alice"}, "party", token == "good"
+	}
 	h.OnEmoji = func() { changes++ }
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)

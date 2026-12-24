@@ -3,6 +3,8 @@ package mumbled
 import (
 	"errors"
 	"fmt"
+
+	"kallisti.chat/server/internal/stafflog"
 )
 
 // QualityLimits defines server-wide quality and bandwidth caps for voice and streaming.
@@ -90,11 +92,14 @@ func (s *Server) SetQualityLimits(actor uint32, q QualityLimits) (QualityLimits,
 	if err := validateQualityLimits(q); err != nil {
 		return QualityLimits{}, err
 	}
+	var line stafflog.Line
+	defer line.Write()
 	s.saveMu.Lock()
 	defer s.saveMu.Unlock()
 	s.mu.Lock()
 	u := s.state.Users[actor]
 	admin := u != nil && s.isAdmin(u)
+	by := u.identity()
 	s.mu.Unlock()
 	if !admin {
 		return QualityLimits{}, errors.New("only admins change this setting")
@@ -104,6 +109,9 @@ func (s *Server) SetQualityLimits(actor uint32, q QualityLimits) (QualityLimits,
 		if err := s.cfg.DB.SetQualityLimits(q); err != nil {
 			return QualityLimits{}, err
 		}
+	}
+	if *s.quality.Load() != q {
+		line.Set(by, "set-quality-limits", "server", "limits", fmt.Sprintf("%+v", q))
 	}
 	s.quality.Store(&q)
 	return q, nil
