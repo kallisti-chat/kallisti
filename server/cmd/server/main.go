@@ -31,6 +31,7 @@ import (
 	"kallisti.chat/server/internal/fedi"
 	"kallisti.chat/server/internal/filelink"
 	"kallisti.chat/server/internal/files"
+	"kallisti.chat/server/internal/metrics"
 	"kallisti.chat/server/internal/mumbled"
 	"kallisti.chat/server/internal/preview"
 	"kallisti.chat/server/internal/push"
@@ -89,6 +90,11 @@ func run() error {
 		return err
 	}
 	warnConfig(cfg, slog.Default())
+	// Bound first: a taken port stops the start before anything is changed.
+	metricsLn, err := listenMetrics(cfg.MetricsListen)
+	if err != nil {
+		return err
+	}
 
 	// A copy before the database is opened: updates migrate it (one-way).
 	if cfg.BackupDir != "" {
@@ -359,6 +365,7 @@ func run() error {
 			Library: builtinServer.recordings, Redeem: builtinServer.recordingTokens.Redeem, MayDownload: builtinServer.srv.MayRecord,
 		})
 	}
+	defer serveMetrics(metricsLn, metrics.Handler(serverMetrics(cfg)))()
 	// /ws goes to the bridge, everything else to the web app.
 	mux.Handle("/", site.New(b, cfg.WebDir, brand))
 
