@@ -1,5 +1,7 @@
 # Kubernetes deployment
 
+> **Deprecated: the Helm chart is no longer maintained.** It stays at Kallisti 0.15.0, and a later release removes it. For a new installation, use [Docker Compose](../install-docker.md) or [the binary](../install-binary.md). If you run the chart today, see [Moving your data](#moving-your-data).
+
 The [Helm chart and prerequisites](../../deploy/kubernetes/README.md) describe a **reusable template**, not a live deployment. The chart defaults to the published Kallisti v0.15.0 application and certificate-copier images; cluster-specific host, storage, resources, Secret and backup settings must still be supplied. The chart therefore refuses to render with default values. Do not use its test-only values file for a real release.
 
 ## How it runs
@@ -26,3 +28,16 @@ Also open `https://<your-domain>` in a browser, verify a trusted certificate and
 ## Updates and rollback
 
 Publish both immutable images, inspect the rendered chart diff, take and export a pre-update database backup, then upgrade. The app makes one-way database migrations at start. A Helm rollback only changes Kubernetes objects: an older binary may fail against the migrated database. To return to an older version, stop the Deployment, restore the database snapshot from before the upgrade (including SQLite WAL/SHM cleanup), then install the matching older images. Restore uploads and Mumble identity from the same recovery point if required. Caddy's claim holds its ACME account and certificates; retain it or expect reissuance. Do not delete or reformat PVCs as part of an ordinary rollback. See [Backups](../backups.md) for the database restore contract.
+
+## Moving your data
+
+Removing the chart from this repository does not touch a running release, but the release gets no more updates from here, security fixes included. To move to another installation, first note which Kallisti image runs now. Then scale the Deployment to zero and wait until its Pod is gone: until then Kallisti may still write to the database. Take along:
+
+- The whole app claim (`/data`), hidden files and links included: the database, `uploads`, the backups and the server certificate. If `kallisti.db-wal` is there, it belongs to `kallisti.db` and can hold the newest messages: copy both.
+- The [separate uploads claim](../../deploy/kubernetes/README.md#optional-separate-uploads-pvc), if the Deployment mounts one at `/data/uploads`. Its contents then become `uploads` in the new data folder; leave out the app claim's own `uploads`, which is out of date.
+- Your settings and the SuperUser password from the Secret. The new installation does not read the chart's values. If you set `experimentalPrivateRoomMedia` or `privateRoomMediaNoSignedLinks`, set [their environment variables](../configuration.md#private-room-media-experiment) before the first start: without them, anyone with a link can load the files of private rooms.
+- The Caddy claim, only to keep its ACME account and certificates. Otherwise the new Caddy requests new ones.
+
+Copy into an empty data folder while the new installation is stopped. The files must belong to the user it runs as: see [Data](../install-docker.md#data) for Compose and [Backups](../backups.md#what-to-keep) for the binary. Start it with the version you noted or a newer one, never an older one, because database changes are one-way.
+
+Keep the claims and an off-cluster copy until logins, the newest messages and both old and recent uploads work there. Check in a private browser window: a browser that was used before can show uploads from its cache. `helm uninstall` leaves the claims in place, but deleting them or their namespace can delete the data.

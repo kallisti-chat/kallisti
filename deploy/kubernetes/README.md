@@ -1,6 +1,8 @@
 # Kubernetes template
 
-`chart/` is a Helm chart for one public Kallisti installation on Kubernetes 1.26 or newer. It is not installable with its default values: the host, storage capacities, resource requests and limits, existing Secret and backup acknowledgment still require operator configuration. Chart version `0.1.2` targets Kallisti `v0.15.0` and defaults both Kallisti images to the published `0.15.0` tags. Do not apply the test fixture in `chart/ci/values.yaml`: it uses invalid image addresses, a nonexistent Secret and a fake backup acknowledgment.
+> **Deprecated: this chart is no longer maintained.** It stays at Kallisti 0.15.0, and a later release removes it. For a new installation, use [Docker Compose](../../docs/install-docker.md) or [the binary](../../docs/install-binary.md). If your release already runs newer images, do not go back to 0.15.0: database changes are one-way. If you run this chart today, see [Moving your data](../../docs/deploy/kubernetes.md#moving-your-data).
+
+`chart/` is a Helm chart for one public Kallisti installation on Kubernetes 1.26 or newer. It is not installable with its default values: the host, storage capacities, resource requests and limits, existing Secret and backup acknowledgment still require operator configuration. Chart version `0.1.3` targets Kallisti `v0.15.0` and defaults both Kallisti images to the published `0.15.0` tags. Do not apply the test fixture in `chart/ci/values.yaml`: it uses invalid image addresses, a nonexistent Secret and a fake backup acknowledgment.
 
 ## Cluster requirements
 

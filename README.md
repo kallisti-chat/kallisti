@@ -74,7 +74,7 @@ of building it, Compose can pull the published image
   groups, ACLs and bans of a Murmur server
 - [Deployment guides](docs/deploy/README.md): Docker (also behind an
   existing proxy, or with Cloudflare DNS-01 and no port 80), systemd and
-  Kubernetes
+  Kubernetes (deprecated)
 
 ### What works where
 
