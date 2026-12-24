@@ -239,9 +239,9 @@ server and registration settings; invites, webhooks and recovery links; the
 logo, emoji and stickers; recordings started or stopped; and other people's
 registrations made, renamed or deleted. Not logged: refused requests; muting
 and moving people, and clearing their comments or avatars; a temporary
-channel's ACL, listen-only and read-only settings; and everyday changes such
-as creating and renaming channels, topics, slow mode and pins. A channel that
-is private from the start, or a deleted one brought back as private, has no
+channel's ACL, listen-only and read-only settings; and everyday changes such as
+creating, renaming and linking channels, topics, slow mode and pins. A channel
+that is private from the start, or a deleted one brought back as private, has no
 line. A category made private has one, and so has each later change of who
 sees a channel.
 
