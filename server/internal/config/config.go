@@ -21,6 +21,9 @@ type Config struct {
 	MumbleHost string
 	MumblePort int
 	ListenPort int
+	// The web listener's address. Empty, 0.0.0.0 and :: are all of them,
+	// IPv4 and IPv6.
+	ListenAddr string
 	// "*" allows every origin (development only).
 	AllowedOrigins []string
 	// Most Mumble servers use self-signed certificates.
@@ -226,6 +229,11 @@ func Parse(getenv func(string) string) (Config, error) {
 	}
 	if c.ListenPort, ok = parsePort(getenv("LISTEN_PORT"), 8080); !ok {
 		return Config{}, errors.New("LISTEN_PORT must be a port number")
+	}
+	// No host names: one could stand for several addresses, and only one
+	// would be listened on.
+	if c.ListenAddr = getenv("LISTEN_ADDR"); c.ListenAddr != "" && net.ParseIP(c.ListenAddr) == nil {
+		return Config{}, errors.New("LISTEN_ADDR must be an IP address")
 	}
 	if c.MaxConnections, ok = positive(getenv("MAX_CONNECTIONS"), 100); !ok {
 		return Config{}, errors.New("MAX_CONNECTIONS must be a positive integer")

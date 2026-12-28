@@ -43,7 +43,8 @@ or image. The secret is loaded at startup; restart the process after rotation.
 Both issuer and callback must use HTTPS. The callback origin must appear
 explicitly in `ALLOWED_ORIGINS`; a wildcard does not qualify. Behind a trusted
 reverse proxy that sets the forwarded headers, also set `TRUST_FORWARDED_FOR=1`
-and block direct access to the application's HTTP port. This is the existing
+and block direct access to the application's HTTP port (proxy on the same
+host: [`LISTEN_ADDR`](configuration.md#web-and-general)). This is the existing
 cookie configuration requirement. OIDC start and callback requests are rejected
 when the backend cannot identify the connection as secure.
 

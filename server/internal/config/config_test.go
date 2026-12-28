@@ -43,6 +43,7 @@ func TestAllOptions(t *testing.T) {
 		"MUMBLE_HOST":                 "localhost",
 		"MUMBLE_PORT":                 "1234",
 		"LISTEN_PORT":                 "9000",
+		"LISTEN_ADDR":                 "127.0.0.1",
 		"ALLOWED_ORIGINS":             "https://a.example, http://localhost:5173",
 		"MUMBLE_INSECURE_TLS":         "1",
 		"MAX_CONNECTIONS":             "5",
@@ -72,6 +73,7 @@ func TestAllOptions(t *testing.T) {
 		MumbleHost:           "localhost",
 		MumblePort:           1234,
 		ListenPort:           9000,
+		ListenAddr:           "127.0.0.1",
 		AllowedOrigins:       []string{"https://a.example", "http://localhost:5173"},
 		RejectUnauthorized:   false,
 		MaxConnections:       5,
@@ -111,6 +113,11 @@ func TestErrors(t *testing.T) {
 		{map[string]string{"ALLOWED_ORIGINS": "*", "MUMBLE_CERT_FILE": "/c.crt"}, "set both MUMBLE_CERT_FILE and MUMBLE_KEY_FILE, or neither"},
 		{map[string]string{"MUMBLE_HOST": "x", "ALLOWED_ORIGINS": "*", "MUMBLE_PORT": "abc"}, "MUMBLE_PORT must be a port number"},
 		{map[string]string{"MUMBLE_HOST": "x", "ALLOWED_ORIGINS": "*", "LISTEN_PORT": "70000"}, "LISTEN_PORT must be a port number"},
+		{map[string]string{"MUMBLE_HOST": "x", "ALLOWED_ORIGINS": "*", "LISTEN_ADDR": "localhost"}, "LISTEN_ADDR must be an IP address"},
+		{map[string]string{"MUMBLE_HOST": "x", "ALLOWED_ORIGINS": "*", "LISTEN_ADDR": "127.0.0.1:8080"}, "LISTEN_ADDR must be an IP address"},
+		{map[string]string{"MUMBLE_HOST": "x", "ALLOWED_ORIGINS": "*", "LISTEN_ADDR": "[::1]"}, "LISTEN_ADDR must be an IP address"},
+		{map[string]string{"MUMBLE_HOST": "x", "ALLOWED_ORIGINS": "*", "LISTEN_ADDR": "fe80::1%lo0"}, "LISTEN_ADDR must be an IP address"},
+		{map[string]string{"MUMBLE_HOST": "x", "ALLOWED_ORIGINS": "*", "LISTEN_ADDR": " 127.0.0.1"}, "LISTEN_ADDR must be an IP address"},
 		{map[string]string{"MUMBLE_HOST": "x", "ALLOWED_ORIGINS": "*", "MAX_CONNECTIONS": "0"}, "MAX_CONNECTIONS must be a positive integer"},
 		{map[string]string{"MUMBLE_HOST": "x", "ALLOWED_ORIGINS": "*", "MAX_CONNECTIONS_PER_IP": "-1"}, "MAX_CONNECTIONS_PER_IP must be a positive integer"},
 		{map[string]string{"MUMBLE_HOST": "x", "ALLOWED_ORIGINS": "*", "UPLOAD_MAX_MB": "big"}, "UPLOAD_MAX_MB must be a positive integer"},
@@ -125,6 +132,15 @@ func TestErrors(t *testing.T) {
 		_, err := Parse(env(c.vars))
 		if err == nil || err.Error() != c.want {
 			t.Errorf("Parse(%v): got error %v, want %q", c.vars, err, c.want)
+		}
+	}
+}
+
+func TestListenAddr(t *testing.T) {
+	for _, addr := range []string{"127.0.0.1", "::1", "0.0.0.0", "::", "::ffff:127.0.0.1"} {
+		got, err := Parse(env(map[string]string{"MUMBLE_HOST": "x", "ALLOWED_ORIGINS": "*", "LISTEN_ADDR": addr}))
+		if err != nil || got.ListenAddr != addr {
+			t.Errorf("LISTEN_ADDR=%q: got %q, %v", addr, got.ListenAddr, err)
 		}
 	}
 }

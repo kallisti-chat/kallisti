@@ -17,6 +17,13 @@ brackets.
   `https://chat.example.org`; comma-separated for several, `*` only for
   development.
 - `LISTEN_PORT` (8080): the web app and the web clients' connections.
+- `LISTEN_ADDR` (all addresses): the one address `LISTEN_PORT` listens on, a
+  plain IPv4 or IPv6 address (no host name, brackets or port). With the
+  reverse proxy on the same host, set `127.0.0.1`: other machines cannot
+  reach the port then. `0.0.0.0` and `::` both mean all addresses, IPv4 and
+  IPv6. The Mumble port (`MUMBLE_LISTEN`) and `WHIP_UDP_PORT` are not
+  covered. Do not set it with compose: Caddy is another container there and
+  could not reach the app.
 - `WEB_DIR` (none): the built web app (`apps/web/dist`). Without it the
   server only answers web clients' connections (development with Vite).
 - `TRUST_FORWARDED_FOR=1`: use the last `X-Forwarded-For` address (the one
@@ -32,10 +39,13 @@ brackets.
   an HTTPS address without `TRUST_FORWARDED_FOR=1`, startup logs a warning:
   login cookies will lack `Secure` and the `__Host-` prefix. Startup still
   succeeds. Enable trust only when the proxy sets these headers and clients
-  cannot reach the app port directly; otherwise clients can forge both
-  their IP and the HTTPS indication. The supplied Compose and Kubernetes
-  configurations already enable trust; check network access to the app port
-  separately, including access from other pods in Kubernetes.
+  cannot reach the app port directly (`LISTEN_ADDR` or a firewall rule);
+  otherwise clients can forge both their IP and the HTTPS indication. The
+  supplied Compose and Kubernetes configurations already enable trust.
+  Compose does not publish the app port (containers on the same Docker
+  network can reach it). The Kubernetes chart sets `LISTEN_ADDR`; an app
+  image from before this setting ignores it, and other pods can then reach
+  the app port.
 - `MAX_CONNECTIONS` (100) and `MAX_CONNECTIONS_PER_IP` (10): web connections.
   Connections for screen shares and cameras (`/api/stream`) are counted
   separately, with the same two limits. Per-address limits
