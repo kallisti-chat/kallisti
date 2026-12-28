@@ -16,7 +16,10 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const pattern = "kallisti-*.db"
+const (
+	layout  = "kallisti-20060102-150405.db" // of a copy: when it was started, in UTC
+	pattern = "kallisti-*.db"
+)
 
 // Run writes a copy named after the time into dir (VACUUM INTO: a
 // consistent snapshot) and removes all but the newest keep copies. The copy
@@ -40,7 +43,7 @@ func Run(db *sql.DB, dir string, keep int, now time.Time) (string, error) {
 			}
 		}
 	}
-	path := filepath.Join(dir, "kallisti-"+now.UTC().Format("20060102-150405")+".db")
+	path := filepath.Join(dir, now.UTC().Format(layout))
 	if err := write(db, path); err != nil {
 		return "", fmt.Errorf("backup to %s: %w", path, err)
 	}
@@ -48,8 +51,9 @@ func Run(db *sql.DB, dir string, keep int, now time.Time) (string, error) {
 	if err != nil {
 		return path, err
 	}
-	// Unfinished files of older versions take no place and stay.
-	old = slices.DeleteFunc(old, func(f string) bool { return !finished(f) })
+	// Unfinished files of older versions, and files with other names, take no
+	// place and stay.
+	old = slices.DeleteFunc(old, func(f string) bool { _, ok := finished(f); return !ok })
 	slices.Sort(old) // the names sort by time
 	for _, f := range old[:max(0, len(old)-keep)] {
 		if err := os.Remove(f); err != nil {
@@ -59,16 +63,25 @@ func Run(db *sql.DB, dir string, keep int, now time.Time) (string, error) {
 	return path, nil
 }
 
-// finished tells a finished copy from one that was cut off when copies still
-// had their final name from the start: that is empty or has its journal next
-// to it.
-func finished(path string) bool {
+// finished tells whether path is a finished copy, and when that was started,
+// by its name (copying a folder elsewhere changes the file times). A file
+// without such a name is not a copy. Older versions gave a copy its name
+// before it was finished: one that was cut off is empty or has its journal
+// next to it.
+func finished(path string) (at time.Time, ok bool) {
+	at, err := time.Parse(layout, filepath.Base(path))
+	if err != nil {
+		return time.Time{}, false
+	}
 	info, err := os.Lstat(path)
 	if err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
-		return false
+		return time.Time{}, false
 	}
-	_, err = os.Stat(path + "-journal")
-	return os.IsNotExist(err)
+	// Any other error: the journal may be there.
+	if _, err := os.Stat(path + "-journal"); !os.IsNotExist(err) {
+		return time.Time{}, false
+	}
+	return at, true
 }
 
 // write copies the database to a temporary file next to path, which gets
