@@ -4,7 +4,8 @@
 
 - The database (`DB_PATH`): accounts, text channels, messages, reactions,
   read state and, with the built-in server, its registrations, channels and
-  rights.
+  rights. Its files are meant for the `kallisti` user only (Kallisti sets
+  that at each start, or logs a warning), so read them as that user or root.
 - The uploads (`UPLOAD_DIR`): files people sent. They are not in the
   database: back that folder up yourself. The folder and its files belong to
   the `kallisti` user and only it can read them (mode 0700 and 0600), so run
