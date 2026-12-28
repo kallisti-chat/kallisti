@@ -20,7 +20,7 @@ func (c *Conn) mayChangeLogo(id mumble.Identity) bool {
 
 func (c *Conn) logoToken(id mumble.Identity) {
 	if c.mayChangeLogo(id) {
-		c.send(map[string]any{"type": "upload-token", "token": c.hub.issueToken(uploadToken{kind: logoToken, author: id.Name})})
+		c.send(map[string]any{"type": "upload-token", "token": c.issueToken(id, uploadToken{kind: logoToken})})
 	}
 }
 

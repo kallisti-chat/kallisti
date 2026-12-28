@@ -48,7 +48,7 @@ func (f *fakeRecorder) Finished() []recording.Info {
 	return []recording.Info{{ID: "0123456789abcdef", Channel: 2, ChannelName: "Lounge", Tracks: []recording.TrackInfo{{Name: "alice"}}}}
 }
 
-func (f *fakeRecorder) DownloadToken(session uint32) string { return "token" }
+func (f *fakeRecorder) DownloadToken(id mumble.Identity) string { return "token" }
 
 func channels(v any) []float64 {
 	var out []float64

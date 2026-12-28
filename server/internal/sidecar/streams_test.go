@@ -9,7 +9,7 @@ import (
 func TestStreamTokensAndLiveStreams(t *testing.T) {
 	h := newHub(t, "general")
 	h.SetVoice(&fakeVoice{}, "")
-	h.StreamToken = func(session uint32) string { return "token-for-" + string(rune('0'+session)) }
+	h.StreamToken = func(id mumble.Identity) string { return "token-for-" + string(rune('0'+id.Session)) }
 	h.LiveStreams = func() []LiveStream { return []LiveStream{{Session: 4, Channel: 2}} }
 	c := h.Connect()
 	t.Cleanup(c.Close)

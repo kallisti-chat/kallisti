@@ -110,7 +110,7 @@ func TestHandlerStartsAndStopsACamera(t *testing.T) {
 	hub := New(&fakeVoice{channels: map[uint32]uint32{1: 5}})
 	tokens := NewTokens()
 	srv := newTestServer(t, hub, tokens)
-	ws := dialStream(t, srv, tokens.Issue(1))
+	ws := dialStream(t, srv, tokens.Issue(guest(1)))
 	ready := readText(t, ws, "ready")
 	if limits, _ := ready["limits"].(map[string]any); limits["bytesPerSecond"] != float64(1<<20) || limits["maxSide"] != float64(maxSide) {
 		t.Fatalf("ready %v", ready)

@@ -87,7 +87,7 @@ func (c *Conn) emojiToken(id mumble.Identity, name string) {
 	case len(c.hub.customEmoji()) >= store.MaxEmoji:
 		c.manageError("this server has the most emoji it can have")
 	default:
-		c.send(map[string]any{"type": "upload-token", "token": c.hub.issueUploadToken(id.Name, name)})
+		c.send(map[string]any{"type": "upload-token", "token": c.issueUploadToken(id, name)})
 	}
 }
 

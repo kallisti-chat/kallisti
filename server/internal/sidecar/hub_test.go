@@ -309,9 +309,6 @@ func TestUploadTokenOfAnotherKindIsKept(t *testing.T) {
 	if _, _, ok := h.RedeemEmojiToken(token); ok {
 		t.Fatal("an expired file token added an emoji")
 	}
-	if _, kept := h.tokens[token]; kept {
-		t.Fatal("an expired token was kept")
-	}
 }
 
 func TestUploadTokensExpire(t *testing.T) {

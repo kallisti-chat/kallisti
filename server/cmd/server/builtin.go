@@ -50,8 +50,8 @@ type recorder struct {
 	tokens *stream.Tokens
 }
 
-func (r recorder) Finished() []recording.Info          { return r.lib.List() }
-func (r recorder) DownloadToken(session uint32) string { return r.tokens.Issue(session) }
+func (r recorder) Finished() []recording.Info              { return r.lib.List() }
+func (r recorder) DownloadToken(id mumble.Identity) string { return r.tokens.Issue(id) }
 
 // streamVoice is the built-in server as the stream hub's Voice (set once
 // the server exists: the hub follows moves from the start).

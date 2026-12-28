@@ -5,8 +5,6 @@ package sidecar
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -18,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -28,6 +27,7 @@ import (
 	"kallisti.chat/server/internal/homes"
 	"kallisti.chat/server/internal/msgrules"
 	"kallisti.chat/server/internal/mumble"
+	"kallisti.chat/server/internal/onetime"
 	"kallisti.chat/server/internal/push"
 	"kallisti.chat/server/internal/store"
 )
@@ -307,7 +307,7 @@ type Hub struct {
 	Previews Previewer
 	// Screen shares (built-in server): a token for the stream connection,
 	// and the live streams.
-	StreamToken func(session uint32) string
+	StreamToken func(id mumble.Identity) string
 	LiveStreams func() []LiveStream
 	// Channel recordings (built-in server; nil: none).
 	Recorder Recorder
@@ -330,10 +330,14 @@ type Hub struct {
 	visitsMu sync.Mutex
 	visits   map[uint32]*visit
 	conns    map[*Conn]struct{}
+	// Connections so far (see Conn.number).
+	connected atomic.Uint64
 	// The agent API's event streams (see agent.go), with their user:
 	// they get what a chat's readers get, and nothing else.
 	streams map[*Conn]uint32
-	tokens  map[string]uploadToken
+	// Open upload tokens. They have a lock of their own: issuing one never
+	// holds up the chat.
+	tokens *onetime.Tokens[tokenUser, uploadToken]
 	// One status change at a time, from the change to its broadcast (taken
 	// before mu and Conn.mu; see status.go). Also guards online: the
 	// members online as last told, with their sessions (see members.go).
@@ -363,6 +367,15 @@ const (
 	webhookPictureToken
 )
 
+// tokenUser: whose open tokens count together: registered users by id,
+// guests by their connection's number. Each kind counts apart, so a
+// message's files do not push out a sticker's token.
+type tokenUser struct {
+	registered bool
+	id         uint64
+	kind       tokenKind
+}
+
 type uploadToken struct {
 	kind    tokenKind
 	author  string
@@ -370,11 +383,12 @@ type uploadToken struct {
 	user    uint32         // userEmojiToken
 	sticker *store.Sticker // stickerToken: the sticker to add
 	webhook int64          // webhookPictureToken
-	expires time.Time
 }
 
 func NewHub(s *store.Store, now func() time.Time) (*Hub, error) {
-	h := &Hub{store: s, now: now, conns: map[*Conn]struct{}{}, streams: map[*Conn]uint32{}, tokens: map[string]uploadToken{}}
+	h := &Hub{store: s, now: now, conns: map[*Conn]struct{}{}, streams: map[*Conn]uint32{}}
+	// Not `now` itself: tests change h.now later.
+	h.tokens = onetime.New[tokenUser, uploadToken](tokenLifetime, func() time.Time { return h.now() })
 	if err := h.reloadChannels(); err != nil {
 		return nil, err
 	}
@@ -404,7 +418,10 @@ func (h *Hub) count() int {
 // Conn is the sidecar side of one bridge connection. Outgoing messages go
 // to a bounded outbox; the bridge writes them to the WebSocket.
 type Conn struct {
-	hub      *Hub
+	hub *Hub
+	// Its own for good. Murmur reuses a guest's session number, while the
+	// guest's upload tokens may still be open.
+	number   uint64
 	out      chan []byte
 	limit    *rate.Limiter
 	limitLog time.Time // the last "over the limit" log line (one a minute)
@@ -439,7 +456,7 @@ type Conn struct {
 
 func (h *Hub) Connect() *Conn {
 	ctx, stop := context.WithCancel(context.Background())
-	return &Conn{hub: h, out: make(chan []byte, outboxSize), limit: rate.NewLimiter(perSecond, burst), ctx: ctx, stop: stop}
+	return &Conn{hub: h, number: h.connected.Add(1), out: make(chan []byte, outboxSize), limit: rate.NewLimiter(perSecond, burst), ctx: ctx, stop: stop}
 }
 
 // Outbox is closed when the connection closes.
@@ -929,7 +946,7 @@ func (c *Conn) dispatch(user mumble.Identity, req request) {
 		if c.hub.StreamToken == nil {
 			c.sendError("screen sharing needs the built-in Mumble server")
 		} else {
-			c.send(map[string]any{"type": "stream-token", "token": c.hub.StreamToken(id.Session)})
+			c.send(map[string]any{"type": "stream-token", "token": c.hub.StreamToken(*id)})
 		}
 		return
 	case "set-private":
@@ -1612,39 +1629,32 @@ func (h *Hub) Overflows() map[uint32]uint64 {
 // for the files of one message, in one request.
 func (c *Conn) uploadTokens(id mumble.Identity, count int) {
 	if count <= 1 {
-		c.send(map[string]any{"type": "upload-token", "token": c.hub.issueUploadToken(id.Name, "")})
+		c.send(map[string]any{"type": "upload-token", "token": c.issueUploadToken(id, "")})
 		return
 	}
 	tokens := make([]string, min(count, store.MaxUploads))
 	for i := range tokens {
-		tokens[i] = c.hub.issueUploadToken(id.Name, "")
+		tokens[i] = c.issueUploadToken(id, "")
 	}
 	c.send(map[string]any{"type": "upload-token", "token": tokens[0], "tokens": tokens})
 }
 
-func (h *Hub) issueUploadToken(author, emoji string) string {
+func (c *Conn) issueUploadToken(id mumble.Identity, emoji string) string {
 	kind := fileToken
 	if emoji != "" {
 		kind = emojiToken
 	}
-	return h.issueToken(uploadToken{kind: kind, author: author, emoji: emoji})
+	return c.issueToken(id, uploadToken{kind: kind, emoji: emoji})
 }
 
-func (h *Hub) issueToken(t uploadToken) string {
-	b := make([]byte, 24)
-	rand.Read(b)
-	token := hex.EncodeToString(b)
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	now := h.now()
-	for t, v := range h.tokens { // drop expired tokens
-		if now.After(v.expires) {
-			delete(h.tokens, t)
-		}
+// issueToken: a token for one upload by this user.
+func (c *Conn) issueToken(id mumble.Identity, t uploadToken) string {
+	t.author = id.Name
+	user := tokenUser{registered: id.Registered, id: c.number, kind: t.kind}
+	if id.Registered {
+		user.id = uint64(id.UserID)
 	}
-	t.expires = now.Add(tokenLifetime)
-	h.tokens[token] = t
-	return token
+	return c.hub.tokens.Issue(user, t)
 }
 
 // RedeemUploadToken returns the author a file upload token was issued to.
@@ -1657,21 +1667,7 @@ func (h *Hub) RedeemUploadToken(token string) (string, bool) {
 // kind. Shown to another kind's upload it is refused and kept: nothing
 // was done with it.
 func (h *Hub) redeem(token string, kind tokenKind) (uploadToken, bool) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	t, ok := h.tokens[token]
-	if !ok {
-		return uploadToken{}, false
-	}
-	if h.now().After(t.expires) {
-		delete(h.tokens, token)
-		return uploadToken{}, false
-	}
-	if t.kind != kind {
-		return uploadToken{}, false
-	}
-	delete(h.tokens, token)
-	return t, true
+	return h.tokens.Redeem(token, func(t uploadToken) bool { return t.kind == kind })
 }
 
 // Text channel names as Discord has them: lower case, "-" for spaces.

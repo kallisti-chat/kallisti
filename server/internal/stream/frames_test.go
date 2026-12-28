@@ -36,7 +36,7 @@ func BenchmarkStreamerFrames(b *testing.B) {
 				b.Fatal(err)
 			}
 			defer ws.CloseNow()
-			ws.Write(ctx, websocket.MessageText, []byte(`{"type":"auth","token":"`+tokens.Issue(1)+`"}`))
+			ws.Write(ctx, websocket.MessageText, []byte(`{"type":"auth","token":"`+tokens.Issue(guest(1))+`"}`))
 			waitText(b, ws, "ready")
 			f := make([]byte, headerSize+c.size)
 			f[0] = c.flags
@@ -84,12 +84,12 @@ func TestSlowViewersGetEveryFrameWhole(t *testing.T) {
 	srv := httptest.NewServer(&Handler{Hub: hub, Redeem: tokens.Redeem, AllowedOrigins: []string{"*"}, BytesPerSecond: 1 << 26})
 	defer srv.Close()
 	ctx := context.Background()
-	streamer := dialStream(t, srv, tokens.Issue(1))
+	streamer := dialStream(t, srv, tokens.Issue(guest(1)))
 	streamer.Write(ctx, websocket.MessageText, []byte(`{"type":"start","codec":"vp8","width":640,"height":360,"audio":"opus"}`))
 	readText(t, streamer, "started")
 	var viewers []*websocket.Conn
 	for _, s := range []uint32{2, 3} {
-		v := dialStream(t, srv, tokens.Issue(s))
+		v := dialStream(t, srv, tokens.Issue(guest(s)))
 		v.SetReadLimit(-1)
 		v.Write(ctx, websocket.MessageText, []byte(`{"type":"watch","session":1}`))
 		readText(t, v, "stream")
@@ -135,7 +135,7 @@ func TestSoundReachesOnSoundWhole(t *testing.T) {
 	srv := httptest.NewServer(&Handler{Hub: hub, Redeem: tokens.Redeem, AllowedOrigins: []string{"*"}, BytesPerSecond: 1 << 26})
 	defer srv.Close()
 	ctx := context.Background()
-	streamer := dialStream(t, srv, tokens.Issue(1))
+	streamer := dialStream(t, srv, tokens.Issue(guest(1)))
 	streamer.Write(ctx, websocket.MessageText, []byte(`{"type":"start","codec":"vp8","width":640,"height":360,"audio":"opus"}`))
 	readText(t, streamer, "started")
 	var want [][]byte
@@ -165,7 +165,7 @@ func TestAFrameAboveTheReadLimitEndsTheConnection(t *testing.T) {
 	tokens := NewTokens()
 	srv := newTestServer(t, hub, tokens)
 	ctx := context.Background()
-	streamer := dialStream(t, srv, tokens.Issue(1))
+	streamer := dialStream(t, srv, tokens.Issue(guest(1)))
 	streamer.Write(ctx, websocket.MessageBinary, make([]byte, maxFrame+headerSize))
 	streamer.Write(ctx, websocket.MessageText, []byte(`{"type":"watch","session":7}`))
 	readText(t, streamer, "error")

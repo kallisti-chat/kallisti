@@ -125,7 +125,7 @@ func (c *Conn) userEmojiToken(id mumble.Identity, name string) {
 			return
 		}
 	}
-	c.send(map[string]any{"type": "upload-token", "token": c.hub.issueToken(uploadToken{kind: userEmojiToken, author: id.Name, emoji: name, user: id.UserID})})
+	c.send(map[string]any{"type": "upload-token", "token": c.issueToken(id, uploadToken{kind: userEmojiToken, emoji: name, user: id.UserID})})
 }
 
 // addUserEmoji adds an emoji someone used (a personal one, "<:name:id>",
