@@ -112,9 +112,11 @@ func Args(f Format, j Job, out string) []string {
 	a = append(a, "-an", "-sn", "-dn", "-vf", vf, "-c:v", f.Codec, "-threads", "1")
 	if j.Video {
 		// GIF delays are hundredths of a second: each frame keeps its own
-		// (not a guessed frame rate, which drops and moves frames). And
-		// no file over the limit, not even while encoding.
-		a = append(a, "-enc_time_base", "1/100", "-fs", strconv.Itoa(maxOutput))
+		// (not a guessed frame rate, which drops and moves frames). No
+		// B-frames: with them and uneven delays, ffmpeg 8.1 and 9.1 can
+		// write frame lengths that add up to too little. And -fs stops it
+		// near the limit (it can go a little over; place refuses that).
+		a = append(a, "-enc_time_base", "1/100", "-bf", "0", "-fs", strconv.Itoa(maxOutput))
 	}
 	if f.Args != nil {
 		a = append(a, f.Args...)
