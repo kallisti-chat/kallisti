@@ -42,16 +42,17 @@ services:
       # Private rooms' files only for their readers (see docs/configuration.md).
       EXPERIMENTAL_PRIVATE_ROOM_MEDIA: "${EXPERIMENTAL_PRIVATE_ROOM_MEDIA:-}"
       PRIVATE_ROOM_MEDIA_NO_SIGNED_LINKS: "${PRIVATE_ROOM_MEDIA_NO_SIGNED_LINKS:-}"
-      # Before Caddy gets its first certificate, Kallisti uses its saved self-signed one.
-      MUMBLE_CERT_FILE: "${MUMBLE_CERT_FILE:-/data/mumble-tls/current/mumble.crt}"
-      MUMBLE_KEY_FILE: "${MUMBLE_KEY_FILE:-/data/mumble-tls/current/mumble.key}"
+      # Until cert-sync has copied Caddy's certificate, Kallisti uses its saved self-signed one.
+      MUMBLE_CERT_FILE: "${MUMBLE_CERT_FILE:-/certs/mumble-tls/current/mumble.crt}"
+      MUMBLE_KEY_FILE: "${MUMBLE_KEY_FILE:-/certs/mumble-tls/current/mumble.key}"
       # Streams from OBS: the UDP port above, and the address OBS reaches it
       # at (the container does not know it). Behind Cloudflare's proxy, set
       # WHIP_PUBLIC_IP to the server's IPv4 address.
       WHIP_UDP_PORT: "8189"
       WHIP_PUBLIC_IP: "${WHIP_PUBLIC_IP:-${DOMAIN}}"
     volumes:
-      - kallisti-data:/data # database, uploads, server certificate
+      - kallisti-data:/data # database, uploads, self-signed certificate
+      - mumble-certs:/certs:ro # Caddy's certificate, copied by cert-sync
       # Optional: store uploads (including media previews) on a separate disk.
       # Keep kallisti-data above for the database, backups and certificates.
       # Create the host directory first, owned by PUID:PGID (default 1000:1000).
@@ -101,15 +102,25 @@ services:
     cap_drop: [ALL]
     # Read private keys and publish mode 0600 files owned by the app's PUID:PGID.
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    # The image's script gives new copies the owner of APP_DATA_DIR: set it
+    # first. -R: after a change of PUID or PGID, the present copies too.
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - chown -R -- "$$PUID:$$PGID" "$$APP_DATA_DIR" && exec /usr/local/bin/sync-certificate
     environment:
       DOMAIN: "${DOMAIN:?Set DOMAIN in deploy/.env}"
+      APP_DATA_DIR: /certs
+      PUID: "${PUID:-1000}"
+      PGID: "${PGID:-1000}"
     volumes:
       - caddy-data:/caddy-data:ro
-      - kallisti-data:/app-data
+      - mumble-certs:/certs # not the app's data
     depends_on:
       - caddy
 
 volumes:
   kallisti-data:
+  mumble-certs:
   caddy-data:
   caddy-config:

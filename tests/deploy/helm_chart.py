@@ -125,6 +125,35 @@ class ImagePullSecretsTest(unittest.TestCase):
         self.assertIn("Set host", rendered.stderr)
 
 
+class CertSyncMountTest(unittest.TestCase):
+    def test_sees_only_the_certificate_folder(self):
+        rendered = template()
+        self.assertEqual(rendered.returncode, 0, rendered.stderr)
+        deployment = next(item for item in yaml.safe_load_all(rendered.stdout)
+                          if item["kind"] == "Deployment")
+        pod = deployment["spec"]["template"]["spec"]
+        inits = pod.get("initContainers", [])
+        containers = {c["name"]: c for c in inits + pod["containers"]}
+        app, copier = containers["kallisti"], containers["cert-sync"]
+
+        def app_data(container):
+            return [m for m in container["volumeMounts"] if m["name"] == "app-data"]
+
+        with self.subTest("mount"):
+            self.assertEqual(app_data(copier), [{
+                "name": "app-data", "mountPath": "/app-data/mumble-tls", "subPath": "mumble-tls"}])
+        # The kubelet would make a missing folder as root, and cert-sync could not use it.
+        with self.subTest("folder made first, not by the cert-sync image"):
+            self.assertEqual([c["name"] for c in inits], ["cert-dir"])
+            maker = inits[0]
+            self.assertEqual(maker["image"], app["image"])
+            self.assertEqual(maker["securityContext"], app["securityContext"])
+            self.assertEqual(maker["command"], ["mkdir", "-p", "/data/mumble-tls"])
+            self.assertEqual(app_data(maker), app_data(app))
+            # A namespace with a ResourceQuota refuses the pod without them.
+            self.assertTrue(maker["resources"])
+
+
 class PrivateRoomMediaTest(unittest.TestCase):
     def test_opt_in_only(self):
         for value, enabled in (("false", False), ("true", True)):

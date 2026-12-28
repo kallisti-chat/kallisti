@@ -7,6 +7,7 @@ container_tool=${CONTAINER_TOOL:-docker}
 image="kallisti-cert-sync-test-$$"
 work=$(mktemp -d)
 running=""
+certs=""
 cleanup() {
   if [ -n "$running" ]; then
     "$container_tool" rm -f "$running" >/dev/null 2>&1 || :
@@ -15,6 +16,9 @@ cleanup() {
   "$container_tool" run --rm --entrypoint sh -v "$work:/fixture" "$image" \
     -c "chown -R $(id -u):$(id -g) /fixture" >/dev/null 2>&1 || :
   rm -rf "$work"
+  if [ -n "$certs" ]; then
+    "$container_tool" volume rm -f "$certs" >/dev/null 2>&1 || :
+  fi
   "$container_tool" image rm "$image" >/dev/null 2>&1 || :
 }
 trap cleanup EXIT
@@ -171,6 +175,56 @@ for app_dir in app fresh; do
     test "$(find /app-data/mumble-tls -maxdepth 1 -type d -name ".new.*" | wc -l)" -eq 1
     /usr/local/bin/cert-sync-health
   '
+done
+
+# Compose's own command, on a volume of its own that Docker makes for root: no
+# app data in sight, and the copies belong to PUID:PGID, also after a change of
+# them with the same certificate.
+command=$(DOMAIN=chat.example.org "$container_tool" compose -f "$root/deploy/compose.yml" config --format json | python3 -c '
+import json,sys
+entrypoint = json.load(sys.stdin)["services"]["cert-sync"].get("entrypoint") or []
+assert entrypoint[:2] == ["/bin/sh", "-ec"] and len(entrypoint) == 3, "cert-sync does not set the owner of the copies"
+print(entrypoint[2].replace("$$", "$"))
+')
+compose_sync() { # PUID PGID
+  "$container_tool" run --rm --read-only --cap-drop ALL \
+    --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER \
+    --security-opt no-new-privileges -e DOMAIN=chat.example.org -e SYNC_ONCE=1 \
+    -e APP_DATA_DIR=/certs -e "PUID=$1" -e "PGID=$2" \
+    -v "$work/caddy:/caddy-data:ro" -v "$certs:/certs" --entrypoint /bin/sh "$image" -ec "$command"
+}
+app_reads() { # PUID PGID, prints the certificate's checksum
+  # shellcheck disable=SC2016 # Expanded by the container's shell.
+  "$container_tool" run --rm --read-only --user "$1:$2" --cap-drop ALL -e "ids=$1:$2" \
+    -e APP_DATA_DIR=/certs -v "$certs:/certs:ro" --entrypoint sh "$image" -ec '
+    test "$(stat -c %u:%g:%a /certs/mumble-tls/current/mumble.key)" = "$ids:600"
+    cat /certs/mumble-tls/current/mumble.key >/dev/null
+    /usr/local/bin/cert-sync-health
+    sha256sum < /certs/mumble-tls/current/mumble.crt
+  '
+}
+certs=$("$container_tool" volume create)
+compose_sync 1000 1000 >/dev/null
+first=$(app_reads 1000 1000)
+compose_sync 1234 5678 >/dev/null
+[ "$(app_reads 1234 5678)" = "$first" ]
+"$container_tool" run --rm --entrypoint sh -v "$work:/fixture" "$image" -c "chown -R $(id -u):$(id -g) /fixture/caddy"
+issue_certificate
+renewed=$(sha256sum < "$source_dir/chat.example.org.crt")
+[ "$renewed" != "$first" ]
+"$container_tool" run --rm --entrypoint sh -v "$work:/fixture" "$image" -c 'chown -R 0:0 /fixture/caddy'
+compose_sync 1234 5678 >/dev/null
+[ "$(app_reads 1234 5678)" = "$renewed" ]
+for ids in 'abc 1000' '1000 abc' '-1 1000'; do
+  # shellcheck disable=SC2086 # Two arguments.
+  if message=$(compose_sync $ids 2>&1); then
+    echo "Bad PUID or PGID was accepted: $ids" >&2
+    exit 1
+  fi
+  case "$message" in
+    *'unknown user/group'*) ;;
+    *) echo "No clear error for PUID and PGID $ids: $message" >&2; exit 1 ;;
+  esac
 done
 
 # Exercise the image's actual Docker health command, with Compose's caps and
