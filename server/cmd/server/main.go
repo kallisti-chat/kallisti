@@ -93,14 +93,14 @@ func run() error {
 	// A copy before the database is opened: updates migrate it (one-way).
 	if cfg.BackupDir != "" {
 		if path, err := backup.BeforeStart(cfg.DBPath, cfg.BackupDir, cfg.BackupKeep, time.Now()); err != nil {
-			return fmt.Errorf("backup before the start: %w", err)
+			return fmt.Errorf("backup before the start: %w", explainUnwritable(cfg.DBPath, err))
 		} else if path != "" {
 			slog.Info("database backup before the start", "file", path)
 		}
 	}
 	db, err := store.Open(cfg.DBPath)
 	if err != nil {
-		return fmt.Errorf("open database %s: %w", cfg.DBPath, err)
+		return fmt.Errorf("open database %s: %w", cfg.DBPath, explainUnwritable(cfg.DBPath, err))
 	}
 	defer db.Close()
 	if err := db.RenameReactionEmoji(emoji.Normal); err != nil {
