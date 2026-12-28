@@ -2450,6 +2450,7 @@
   .unread-bar .unread-jump {
     display: flex;
     flex: 1;
+    align-items: center;
     min-width: 0;
     justify-content: space-between;
     gap: 12px;
