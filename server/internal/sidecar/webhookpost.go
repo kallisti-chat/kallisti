@@ -265,6 +265,7 @@ func (h *Hub) ServeWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if d := h.webhookLimits.wait(hook.ID, h.now()); d > 0 {
+		h.APILimited.Add(1)
 		secs := math.Ceil(d.Seconds()*1000) / 1000
 		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(d.Seconds()))))
 		webhookJSON(w, http.StatusTooManyRequests, map[string]any{"message": "You are being rate limited.", "retry_after": secs, "global": false})

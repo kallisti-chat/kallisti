@@ -326,6 +326,9 @@ type Hub struct {
 	// PushUser: the registered user of the web account with this name, by
 	// its certificate (a Mumble user may have the name too).
 	PushUser func(name string) (uint32, bool)
+	// Requests refused as too many since the start, for the metrics: the
+	// chat's, and those of the agent API and webhooks.
+	ChatLimited, APILimited atomic.Int64
 	// Per voice server session: the last message seen in each mirror.
 	visitsMu sync.Mutex
 	visits   map[uint32]*visit
@@ -823,6 +826,7 @@ func (c *Conn) Handle(raw []byte) {
 		return
 	}
 	if !c.limit.Allow() {
+		c.hub.ChatLimited.Add(1)
 		c.overLimit(*id, req)
 		return
 	}

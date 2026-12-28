@@ -95,6 +95,7 @@ func (h *Hub) ServeAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !h.agentLimits.allow(id.UserID) {
+		h.APILimited.Add(1)
 		agentError(w, http.StatusTooManyRequests, "too many requests, slow down")
 		return
 	}

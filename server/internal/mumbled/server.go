@@ -189,6 +189,9 @@ type Server struct {
 	quality atomic.Pointer[QualityLimits]
 	// read for each image upload without the voice path lock.
 	randomImageNames atomic.Bool
+	// Since the start, for the metrics: refused logins, and those refused
+	// after too many failed ones.
+	FailedLogins, LoginsLimited atomic.Int64
 	// The agent API's sessions' registrations, by session (see
 	// apisession.go). Under mu.
 	apiUsers map[uint32]*Registered
