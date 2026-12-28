@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"maps"
 	"slices"
+
+	"kallisti.chat/server/internal/stafflog"
 )
 
 // Listen-only channels: plain ACL entries in the channel, so Mumble
@@ -147,6 +149,8 @@ func (s *Server) restrict(actor, channel uint32, p Perm, entries []ACL, on bool,
 	if len(users) > maxACLEntries {
 		return errors.New("too many users")
 	}
+	var line stafflog.Line
+	defer line.Write()
 	s.saveMu.Lock()
 	defer s.saveMu.Unlock()
 	known, err := s.registeredIDs(users) // DB lookups outside the lock
@@ -163,6 +167,7 @@ func (s *Server) restrict(actor, channel uint32, p Perm, entries []ACL, on bool,
 		s.mu.Unlock()
 		return err
 	}
+	by, was := u.identity(), cloneChannel(ch)
 	ch.ACLs = withoutRestriction(ch.ACLs, p, entries[1:])
 	if on {
 		ch.ACLs = append(ch.ACLs, entries...)
@@ -173,13 +178,26 @@ func (s *Server) restrict(actor, channel uint32, p Perm, entries []ACL, on bool,
 		}
 	}
 	s.permissionsChangedLocked(ch)
+	ids, _ := allowedUsers(ch, p)
+	_, changed := aclChanges(was, ch) // entries a Mumble client made are replaced too
 	var save []*Channel
 	if !ch.Temporary {
 		save = []*Channel{cloneChannel(ch)}
 	}
 	s.mu.Unlock()
 	if save != nil {
-		s.save(actor, save, nil, 0)
+		saved := s.save(actor, save, nil, 0)
+		if changed {
+			action := "set-read-only"
+			if p == Speak {
+				action = "set-listen-only"
+			}
+			extra := []any{"on", on}
+			if on {
+				extra = append(extra, "count", len(ids))
+			}
+			line.Set(by, action, voiceTarget(channel), markSaved(saved, extra...)...)
+		}
 	}
 	s.listenOnlyChanged()
 	return nil

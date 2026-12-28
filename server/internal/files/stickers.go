@@ -2,11 +2,13 @@ package files
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
 
 	"kallisti.chat/server/internal/sidecar"
+	"kallisti.chat/server/internal/stafflog"
 	"kallisti.chat/server/internal/store"
 )
 
@@ -14,7 +16,7 @@ import (
 // the sidecar, for those who may manage emoji) gives its name and fields;
 // the body is the image.
 func (h *Handler) uploadSticker(w http.ResponseWriter, r *http.Request) {
-	st, ok := h.RedeemSticker(r.Header.Get("X-Upload-Token"))
+	st, by, ok := h.RedeemSticker(r.Header.Get("X-Upload-Token"))
 	if !ok {
 		jsonError(w, "invalid or expired upload token", http.StatusUnauthorized)
 		return
@@ -34,6 +36,7 @@ func (h *Handler) uploadSticker(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, "cannot store the sticker", http.StatusInternalServerError)
 		return
 	}
+	stafflog.Change(by, "add-sticker", fmt.Sprintf("sticker:%d", st.ID))
 	if h.OnSticker != nil {
 		h.OnSticker()
 	}

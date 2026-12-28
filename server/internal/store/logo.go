@@ -62,7 +62,7 @@ func (s *Store) LogoVersion() (string, error) {
 	return v, err
 }
 
+// DeleteLogo removes the logo (ErrNotFound: there was none).
 func (s *Store) DeleteLogo() error {
-	_, err := s.db.Exec(`DELETE FROM server_logo`)
-	return err
+	return rowChanged(s.db.Exec(`DELETE FROM server_logo`))
 }

@@ -7,6 +7,7 @@ import (
 
 	"kallisti.chat/server/internal/emoji"
 	"kallisti.chat/server/internal/mumble"
+	"kallisti.chat/server/internal/stafflog"
 	"kallisti.chat/server/internal/store"
 )
 
@@ -102,13 +103,14 @@ func (c *Conn) deleteEmoji(id mumble.Identity, name string) {
 	case err != nil:
 		c.manageError("cannot delete the emoji")
 	default:
+		stafflog.Change(id, "delete-emoji", "emoji:"+name)
 		c.hub.EmojiChanged()
 	}
 }
 
 // RedeemEmojiToken returns who may add which emoji with a token (once,
 // before it expires).
-func (h *Hub) RedeemEmojiToken(token string) (author, name string, ok bool) {
+func (h *Hub) RedeemEmojiToken(token string) (by mumble.Identity, name string, ok bool) {
 	t, ok := h.redeem(token, emojiToken)
-	return t.author, t.emoji, ok
+	return t.by, t.emoji, ok
 }

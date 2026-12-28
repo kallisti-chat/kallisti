@@ -2,6 +2,7 @@ package files
 
 import (
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"kallisti.chat/server/internal/avatarimg"
+	"kallisti.chat/server/internal/stafflog"
 	"kallisti.chat/server/internal/store"
 )
 
@@ -19,7 +21,7 @@ const WebhookPictureSize = 128
 // /api/webhook-picture; the token, from the sidecar, names the webhook):
 // its middle square.
 func (h *Handler) uploadWebhookPicture(w http.ResponseWriter, r *http.Request) {
-	id, ok := h.RedeemWebhookPicture(r.Header.Get("X-Upload-Token"))
+	id, by, ok := h.RedeemWebhookPicture(r.Header.Get("X-Upload-Token"))
 	if !ok {
 		jsonError(w, "invalid or expired upload token", http.StatusUnauthorized)
 		return
@@ -45,6 +47,7 @@ func (h *Handler) uploadWebhookPicture(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, "cannot store the picture", http.StatusInternalServerError)
 		return
 	}
+	stafflog.Change(by, "set-webhook-picture", fmt.Sprintf("webhook:%d", id))
 	if h.OnWebhookPicture != nil {
 		h.OnWebhookPicture(id)
 	}

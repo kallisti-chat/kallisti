@@ -6,6 +6,8 @@ import (
 	"maps"
 	"slices"
 	"strings"
+
+	"kallisti.chat/server/internal/stafflog"
 )
 
 // Private channels: only their members, admins and moderators see them
@@ -166,6 +168,8 @@ func (s *Server) SetPrivate(actor, channel uint32, on bool, members []uint32) er
 	if len(members) > maxGroupMembers {
 		return errors.New("too many members")
 	}
+	var line stafflog.Line
+	defer line.Write()
 	s.saveMu.Lock()
 	defer s.saveMu.Unlock()
 	known, err := s.registeredIDs(members) // DB lookups outside the lock
@@ -185,6 +189,7 @@ func (s *Server) SetPrivate(actor, channel uint32, on bool, members []uint32) er
 		s.mu.Unlock()
 		return errors.New("this channel cannot be private")
 	}
+	by, was := u.identity(), cloneChannel(ch)
 	if on {
 		s.makePrivate(ch, slices.Collect(maps.Keys(known)))
 	} else {
@@ -192,12 +197,21 @@ func (s *Server) SetPrivate(actor, channel uint32, on bool, members []uint32) er
 		delete(ch.Groups, membersGroup)
 	}
 	s.permissionsChangedLocked(ch)
+	changes := memberChanges("", was.ownMembers(membersGroup), ch.ownMembers(membersGroup))
+	_, changed := aclChanges(was, ch) // entries a Mumble client made are replaced too
 	var save []*Channel
 	if !ch.Temporary {
 		save = []*Channel{cloneChannel(ch)}
 	}
 	s.mu.Unlock()
-	s.save(actor, save, nil, 0)
+	saved := s.save(actor, save, nil, 0)
+	if changed {
+		extra := []any{"on", on}
+		if on && len(changes) > 0 {
+			extra = append(extra, "members", joinChanges(changes))
+		}
+		line.Set(by, "set-private", voiceTarget(channel), markSaved(saved, extra...)...)
+	}
 	s.privateChanged()
 	return nil
 }

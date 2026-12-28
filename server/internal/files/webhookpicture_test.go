@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"kallisti.chat/server/internal/mumble"
+	"kallisti.chat/server/internal/stafflog/stafflogtest"
 	"kallisti.chat/server/internal/store"
 )
 
@@ -18,10 +20,13 @@ func TestWebhookPictures(t *testing.T) {
 	s.EnsureChannels([]string{"general"})
 	w, _ := s.AddWebhook("hash", store.Webhook{Channel: 1, Name: "CI", Creator: "mod", CreatedAt: time.Now()}, 10)
 	changed := int64(0)
-	h.RedeemWebhookPicture = func(token string) (int64, bool) { return w.ID, token == "good" }
+	h.RedeemWebhookPicture = func(token string) (int64, mumble.Identity, bool) {
+		return w.ID, mumble.Identity{Name: "admin", Registered: true, UserID: 7}, token == "good"
+	}
 	h.OnWebhookPicture = func(id int64) { changed = id }
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
+	lines := stafflogtest.Watch(t, "admin")
 	picture := fmt.Sprintf("/api/webhook-picture/%d.png", w.ID)
 	get := func() (*http.Response, []byte) {
 		resp, err := http.Get(srv.URL + picture)
@@ -44,6 +49,7 @@ func TestWebhookPictures(t *testing.T) {
 	if resp, _ := postEmoji(t, srv, "/api/webhook-picture", "good", pngBytes(t)); resp.StatusCode != http.StatusOK || changed != w.ID {
 		t.Fatalf("upload: %d (changed %d)", resp.StatusCode, changed)
 	}
+	lines.Want("action", "set-webhook-picture", "by_id", "7", "target", fmt.Sprintf("webhook:%d", w.ID)) // none for those refused
 	resp, data := get()
 	img, err := png.Decode(bytes.NewReader(data))
 	if resp.StatusCode != 200 || err != nil || img.Bounds().Dx() != WebhookPictureSize || resp.Header.Get("Cache-Control") != "no-cache" {

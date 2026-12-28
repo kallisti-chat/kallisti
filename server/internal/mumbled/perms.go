@@ -14,6 +14,7 @@ import (
 	"kallisti.chat/server/internal/mumble"
 	"kallisti.chat/server/internal/mumble/pb"
 	"kallisti.chat/server/internal/names"
+	"kallisti.chat/server/internal/stafflog"
 )
 
 // denyPerm is a PermissionDenied for a missing permission in a channel.
@@ -181,6 +182,8 @@ func (s *Server) mayChangeACL(u *User, ch *Channel) bool {
 }
 
 func (s *Server) aclMsg(c *client, m *pb.ACL) {
+	var line stafflog.Line
+	defer line.Write()
 	s.saveMu.Lock()
 	defer s.saveMu.Unlock()
 	s.mu.Lock()
@@ -228,6 +231,7 @@ func (s *Server) aclMsg(c *client, m *pb.ACL) {
 		c.denyPerm(Write, ch.ID)
 		return
 	}
+	by, was := u.identity(), cloneChannel(ch)
 	ch.NoInheritACL = !m.GetInheritAcls()
 	old := ch.Groups[channelModGroup]
 	ch.ACLs, ch.Groups = aclsFromProto(m, known)
@@ -242,7 +246,14 @@ func (s *Server) aclMsg(c *client, m *pb.ACL) {
 	if !ch.Temporary {
 		save := cloneChannel(ch)
 		s.mu.Unlock()
-		s.save(c.session, []*Channel{save}, nil, 0)
+		saved := s.save(c.session, []*Channel{save}, nil, 0)
+		if roles, changed := aclChanges(was, save); changed {
+			extra := []any{"inherit", !save.NoInheritACL}
+			if len(roles) > 0 {
+				extra = append(extra, "roles", joinChanges(roles))
+			}
+			line.Set(by, "set-acl", voiceTarget(save.ID), markSaved(saved, extra...)...)
+		}
 		s.mu.Lock()
 	}
 }
@@ -442,6 +453,7 @@ func (s *Server) userListMsg(c *client, m *pb.UserList) {
 	s.mu.Lock()
 	u := s.state.Users[c.session]
 	allowed := u != nil && s.state.Has(u, 0, Register)
+	by := u.identity()
 	s.mu.Unlock()
 	db := s.cfg.DB
 	if !allowed {
@@ -466,6 +478,8 @@ func (s *Server) userListMsg(c *client, m *pb.UserList) {
 		c.sendMsg(mumble.TypeUserList, out)
 		return
 	}
+	var line stafflog.Line
+	defer line.Write()
 	s.saveMu.Lock()
 	defer s.saveMu.Unlock()
 	for _, e := range m.Users {
@@ -498,8 +512,12 @@ func (s *Server) userListMsg(c *client, m *pb.UserList) {
 		} else if targetAdmin && !isSuperUser(u) {
 			refused = "Only SuperUser can delete admins."
 		} else if s.cfg.DeleteAccount != nil {
+			account := s.isAccount(r)
 			if err = s.cfg.DeleteAccount(r.Name, r.CertHash); err == nil {
 				err = db.UnregisterUser(id)
+				if err != nil && account { // half done: the registration stays
+					line.Set(by, "delete-account", stafflog.User(registration(id)), "name", r.Name, "registered", true)
+				}
 			}
 		} else {
 			err = db.UnregisterUser(id)
@@ -511,6 +529,11 @@ func (s *Server) userListMsg(c *client, m *pb.UserList) {
 		s.mu.Lock()
 		s.registrationChangedLocked(id, e.Name, c.session)
 		s.mu.Unlock()
+		if target := stafflog.User(registration(id)); e.Name == nil {
+			line.Set(by, "delete-user", target, "name", r.Name)
+		} else if e.GetName() != r.Name {
+			line.Set(by, "rename-user", target, "name", r.Name, "to", e.GetName())
+		}
 		s.userChanged(id, e.GetName())
 		if e.Name == nil {
 			s.rolesChanged() // its group memberships are gone

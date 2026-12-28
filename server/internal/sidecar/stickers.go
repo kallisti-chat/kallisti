@@ -2,12 +2,14 @@ package sidecar
 
 import (
 	"errors"
+	"fmt"
 	"log/slog"
 	"strconv"
 	"unicode/utf8"
 
 	"kallisti.chat/server/internal/emoji"
 	"kallisti.chat/server/internal/mumble"
+	"kallisti.chat/server/internal/stafflog"
 	"kallisti.chat/server/internal/store"
 )
 
@@ -116,9 +118,24 @@ func (c *Conn) stickerRequest(id mumble.Identity, req request) {
 			c.manageError(msg)
 			return
 		}
-		c.stickerDone(c.hub.store.UpdateSticker(stickerOf(req)))
+		s := stickerOf(req)
+		var line stafflog.Line
+		defer line.Write()
+		c.hub.manageMu.Lock()
+		defer c.hub.manageMu.Unlock()
+		old, unknown := c.hub.store.StickerByID(s.ID)
+		same := unknown == nil && old.Name == s.Name && old.Description == s.Description && old.Emoji == s.Emoji && old.Pack == s.Pack
+		err := c.hub.store.UpdateSticker(s)
+		if err == nil && !same {
+			line.Set(id, "rename-sticker", fmt.Sprintf("sticker:%d", s.ID))
+		}
+		c.stickerDone(err)
 	case "delete-sticker":
-		c.stickerDone(c.hub.store.DeleteSticker(req.Sticker))
+		err := c.hub.store.DeleteSticker(req.Sticker)
+		if err == nil {
+			stafflog.Change(id, "delete-sticker", fmt.Sprintf("sticker:%d", req.Sticker))
+		}
+		c.stickerDone(err)
 	}
 }
 
@@ -136,13 +153,13 @@ func (c *Conn) stickerDone(err error) {
 }
 
 // RedeemStickerToken returns the sticker a token may add (once, before
-// it expires): its fields and author.
-func (h *Hub) RedeemStickerToken(token string) (store.Sticker, bool) {
+// it expires): its fields and author, and who that is.
+func (h *Hub) RedeemStickerToken(token string) (store.Sticker, mumble.Identity, bool) {
 	t, ok := h.redeem(token, stickerToken)
 	if !ok {
-		return store.Sticker{}, false
+		return store.Sticker{}, mumble.Identity{}, false
 	}
-	return *t.sticker, true
+	return *t.sticker, t.by, true
 }
 
 // stickerText is a sticker message's text: what clients that show only

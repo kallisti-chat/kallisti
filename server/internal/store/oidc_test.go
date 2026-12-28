@@ -120,7 +120,7 @@ func TestOIDCInviteRollbackAndConcurrentRegistration(t *testing.T) {
 	if err := s.SetInviteOnly(true); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddRegistrationInvite("once", RegistrationInvite{Creator: "admin", Created: now.UnixMilli(), MaxUses: 1}); err != nil {
+	if _, err := s.AddRegistrationInvite("once", RegistrationInvite{Creator: "admin", Created: now.UnixMilli(), MaxUses: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.CreateOIDCAccount(registrationAccount("failed"), id, now, "once"); !errors.Is(err, ErrOIDCTaken) {

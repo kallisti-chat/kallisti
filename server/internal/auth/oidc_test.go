@@ -246,7 +246,7 @@ func TestOIDCInviteAndCaptchaAdmission(t *testing.T) {
 	if resp, v := b.do("POST", "/api/oidc/signup", map[string]string{"name": "alice"}); resp.StatusCode != 403 || v["code"] != "invite_required" {
 		t.Fatalf("invite: %d %v", resp.StatusCode, v)
 	}
-	if err := a.Store.AddRegistrationInvite("invite", store.RegistrationInvite{Creator: "admin", Created: a.Now().UnixMilli(), MaxUses: 1}); err != nil {
+	if _, err := a.Store.AddRegistrationInvite("invite", store.RegistrationInvite{Creator: "admin", Created: a.Now().UnixMilli(), MaxUses: 1}); err != nil {
 		t.Fatal(err)
 	}
 	captchaBits["oidc-test"] = 8

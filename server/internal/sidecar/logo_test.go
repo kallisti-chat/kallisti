@@ -32,8 +32,8 @@ func TestLogo(t *testing.T) {
 	}
 	admin.Handle([]byte(`{"type":"logo-token"}`))
 	token, _ = next(t, admin)["token"].(string)
-	if author, ok := h.RedeemLogoToken(token); !ok || author != "admin" {
-		t.Fatalf("redeem: %q %v", author, ok)
+	if by, ok := h.RedeemLogoToken(token); !ok || by.Name != "admin" {
+		t.Fatalf("redeem: %v %v", by, ok)
 	}
 	if _, ok := h.RedeemLogoToken(token); ok {
 		t.Fatal("redeemed twice")

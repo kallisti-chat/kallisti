@@ -2,6 +2,7 @@ package sidecar
 
 import (
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"strconv"
@@ -9,6 +10,7 @@ import (
 	"kallisti.chat/server/internal/emoji"
 	"kallisti.chat/server/internal/msgrules"
 	"kallisti.chat/server/internal/mumble"
+	"kallisti.chat/server/internal/stafflog"
 	"kallisti.chat/server/internal/store"
 )
 
@@ -208,7 +210,7 @@ func (c *Conn) removeEmojiImage(id mumble.Identity, ref string) {
 		c.manageError(UserEmojiError(err))
 		return
 	}
-	slog.Info("emoji image removed", "image", image, "by", id.Name)
+	stafflog.Change(id, "remove-emoji-image", fmt.Sprintf("emoji-image:%d", image), "owners", len(owners))
 	c.hub.emojiMu.Lock() // the newest list last
 	c.hub.broadcast(map[string]any{"type": "removed-emoji", "ids": c.hub.removedEmoji()})
 	c.hub.emojiMu.Unlock()

@@ -12,6 +12,7 @@ import (
 	"kallisti.chat/server/internal/mumble"
 	"kallisti.chat/server/internal/mumble/pb"
 	"kallisti.chat/server/internal/recording"
+	"kallisti.chat/server/internal/stafflog"
 )
 
 // Channel recordings (see package recording): staff start and stop them;
@@ -65,6 +66,8 @@ func (s *Server) startableLocked(actor, channel uint32) error {
 // StartRecording starts recording a voice channel (one recording per
 // channel).
 func (s *Server) StartRecording(actor, channel uint32) error {
+	var line stafflog.Line
+	defer line.Write()
 	s.mu.Lock()
 	if err := s.startableLocked(actor, channel); err != nil {
 		s.mu.Unlock()
@@ -91,6 +94,7 @@ func (s *Server) StartRecording(actor, channel uint32) error {
 	if s.recordings == nil {
 		s.recordings = map[uint32]*recording.Recording{}
 	}
+	line.Set(s.state.Users[actor].identity(), "start-recording", voiceTarget(channel))
 	s.recordings[channel] = rec
 	s.channelTextLocked(channel, "🔴 Recording started by "+html.EscapeString(by)+". Everything said in this channel is recorded.")
 	s.mu.Unlock()
@@ -100,6 +104,8 @@ func (s *Server) StartRecording(actor, channel uint32) error {
 
 // StopRecording stops a channel's recording; its files wait for download.
 func (s *Server) StopRecording(actor, channel uint32) error {
+	var line stafflog.Line
+	defer line.Write()
 	s.mu.Lock()
 	err := s.recordableLocked(actor, channel)
 	rec := s.recordings[channel]
@@ -110,6 +116,7 @@ func (s *Server) StopRecording(actor, channel uint32) error {
 		s.mu.Unlock()
 		return err
 	}
+	line.Set(s.state.Users[actor].identity(), "stop-recording", voiceTarget(channel))
 	delete(s.recordings, channel)
 	s.mu.Unlock()
 	s.endRecording(channel, rec, "stopped")

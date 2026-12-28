@@ -83,8 +83,8 @@ func TestEmojiTokensAreForManagers(t *testing.T) {
 		t.Fatalf("got %v", m)
 	}
 	// For one emoji upload, not for files.
-	if author, name, ok := h.RedeemEmojiToken(token); !ok || author != "admin" || name != "party" {
-		t.Fatalf("redeem: %q %q %v", author, name, ok)
+	if by, name, ok := h.RedeemEmojiToken(token); !ok || by.Name != "admin" || name != "party" {
+		t.Fatalf("redeem: %v %q %v", by, name, ok)
 	}
 	if _, _, ok := h.RedeemEmojiToken(token); ok {
 		t.Fatal("redeemed twice")

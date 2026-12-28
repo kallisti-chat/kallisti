@@ -29,6 +29,7 @@ import (
 	"kallisti.chat/server/internal/mumble"
 	"kallisti.chat/server/internal/onetime"
 	"kallisti.chat/server/internal/push"
+	"kallisti.chat/server/internal/stafflog"
 	"kallisti.chat/server/internal/store"
 )
 
@@ -292,6 +293,7 @@ type Hub struct {
 	categories []wireCategory
 	mu         sync.Mutex
 	// One channel change at a time: store, reload and broadcast in order.
+	// Also of some settings, so that a change is told from none.
 	manageMu sync.Mutex
 	// Guest messages of this run: message id -> voice server session (see
 	// wrote).
@@ -388,8 +390,10 @@ type tokenUser struct {
 }
 
 type uploadToken struct {
-	kind    tokenKind
-	author  string
+	kind   tokenKind
+	author string
+	// Who that is, for the lines about changes by staff.
+	by      mumble.Identity
 	emoji   string         // emojiToken, userEmojiToken: its name
 	user    uint32         // userEmojiToken
 	sticker *store.Sticker // stickerToken: the sticker to add
@@ -1664,7 +1668,7 @@ func (c *Conn) issueUploadToken(id mumble.Identity, emoji string) string {
 
 // issueToken: a token for one upload by this user.
 func (c *Conn) issueToken(id mumble.Identity, t uploadToken) string {
-	t.author = id.Name
+	t.author, t.by = id.Name, id
 	user := tokenUser{registered: id.Registered, id: c.number, kind: t.kind}
 	if id.Registered {
 		user.id = uint64(id.UserID)
@@ -1699,6 +1703,8 @@ const maxTopicLength = 200
 // sends everyone the new list.
 func (c *Conn) manage(id mumble.Identity, req request) {
 	h := c.hub
+	var line stafflog.Line
+	defer line.Write()
 	// Authorized with the lock held: a channel moved meanwhile is checked
 	// in its new category.
 	h.manageMu.Lock()
@@ -1791,6 +1797,16 @@ func (c *Conn) manage(id mumble.Identity, req request) {
 	case err != nil:
 		c.manageError("cannot change the channel")
 		return
+	}
+	// The hub still has the channels as they were.
+	target, voice := fmt.Sprintf("channel:%d", req.Channel), h.mirrorOf(req.Channel)
+	switch {
+	case req.Type == "delete-channel" && h.channelExists(req.Channel): // not one deleted before
+		line.Set(id, req.Type, target, "voice", voice)
+	case req.Type == "delete-category":
+		line.Set(id, req.Type, fmt.Sprintf("category:%d", req.Category))
+	case req.Type == "set-category" && h.categoryOf(req.Channel) != req.Category:
+		line.Set(id, req.Type, target, "voice", voice, "category", req.Category)
 	}
 	if err := h.syncMirrors(private); err != nil {
 		slog.Error("text channel mirrors", "err", err)
