@@ -24,6 +24,7 @@ import { parseRecordings, type FinishedRecording } from "./recording";
 import type { TextCategory } from "./categories";
 import { isPoll, withPoll, type Poll, type PollBody } from "./polls";
 import { followedThreads, isThread, isThreads, withThreads, type Thread, type Threads } from "./threads";
+import type { DiskSpace } from "./disk";
 
 // Text channels come from the Kallisti server (JSON over WebSocket text
 // frames). Against a plain Mumble server, the state stays unavailable.
@@ -251,6 +252,8 @@ export type ServerEvent =
   | { type: "timeouts"; timeouts: Timeout[]; channelTimeouts: ChannelTimeout[] }
   // Admins changed whether guests may only read.
   | { type: "guests-read-only"; on: boolean }
+  // Admins only: the server's disk is nearly full (null: no longer).
+  | { type: "disk"; disk: DiskSpace | null }
   | { type: "random-image-names"; randomImageNames: boolean }
   // Quality limits changed.
   | { type: "quality-limits"; qualityLimits: QualityLimits }
@@ -370,6 +373,7 @@ export type TextState = {
   timeouts: readonly Timeout[];
   channelTimeouts: readonly ChannelTimeout[];
   guestsReadOnly: boolean;
+  disk: DiskSpace | null;
   randomImageNames: boolean;
   qualityLimits: QualityLimits;
   // Slow mode: when the server said our wait ends, by channel.
@@ -465,6 +469,7 @@ export const initialTextState: TextState = {
   timeouts: [],
   channelTimeouts: [],
   guestsReadOnly: false,
+  disk: null,
   randomImageNames: false,
   qualityLimits: DEFAULT_QUALITY_LIMITS,
   slowUntil: {},
@@ -789,6 +794,9 @@ export const parseServerEvent = (raw: string): ServerEvent | null => {
       return typeof v.randomImageNames === "boolean" ? { type: "random-image-names", randomImageNames: v.randomImageNames } : null;
     case "guests-read-only":
       return typeof v.on === "boolean" ? { type: "guests-read-only", on: v.on } : null;
+    case "disk":
+      if (v.on === false) return { type: "disk", disk: null };
+      return v.on === true && isNum(v.free) && isNum(v.reserve) ? { type: "disk", disk: { free: v.free, reserve: v.reserve } } : null;
     case "quality-limits": {
       const q = v.qualityLimits ?? v.limits;
       return isQualityLimits(q) ? { type: "quality-limits", qualityLimits: q } : null;
@@ -973,6 +981,8 @@ export const reduceText = (state: TextState, event: ServerEvent): TextState => {
         timeouts: event.timeouts ?? [],
         channelTimeouts: event.channelTimeouts ?? [],
         guestsReadOnly: event.guestsReadOnly === true,
+        // The server says it again after each ready, while it holds.
+        disk: null,
         randomImageNames: event.randomImageNames === true,
         qualityLimits: event.qualityLimits ?? DEFAULT_QUALITY_LIMITS,
         captcha: event.captcha ?? "off",
@@ -1052,6 +1062,8 @@ export const reduceText = (state: TextState, event: ServerEvent): TextState => {
       return { ...state, timeouts: event.timeouts, channelTimeouts: event.channelTimeouts };
     case "guests-read-only":
       return { ...state, guestsReadOnly: event.on };
+    case "disk":
+      return { ...state, disk: event.disk };
     case "random-image-names":
       return { ...state, randomImageNames: event.randomImageNames };
     case "quality-limits":

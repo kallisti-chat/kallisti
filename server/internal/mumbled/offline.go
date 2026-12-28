@@ -38,6 +38,9 @@ func (s *Server) UserMayRead(user, channel uint32) bool { return s.offlineMayRea
 func (s *Server) GuestSees(channel uint32) bool         { return s.offlineSees(nil, channel) }
 func (s *Server) GuestMayRead(channel uint32) bool      { return s.offlineMayRead(nil, channel) }
 
+// UserIsAdmin is IsAdmin for a registered user by id (a banned one is none).
+func (s *Server) UserIsAdmin(user uint32) bool { return s.offlineAccess(&user, 0, s.isAdmin) }
+
 // UserByCertHash is the registered user with this certificate.
 func (s *Server) UserByCertHash(hash string) (uint32, bool) {
 	if s.cfg.DB == nil {
