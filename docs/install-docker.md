@@ -47,7 +47,9 @@ docker compose -f deploy/compose.yml up -d --remove-orphans
   own project name (`kallisti`), so it gets a new, empty volume
   (`kallisti_kallisti-data`): when you change from `compose.yml`, copy the
   data over first. The external proxy must set the client's forwarded IP
-  itself. Its certificate is not available to `cert-sync`: Mumble uses the
+  itself, and should close unused connections to Kallisti
+  [in less than 3 minutes](install-binary.md#nginx-or-another-proxy). Its
+  certificate is not available to `cert-sync`: Mumble uses the
   self-signed certificate unless you supply a certificate and key under
   `/data` and set `MUMBLE_CERT_FILE` and `MUMBLE_KEY_FILE` in the Compose
   environment.

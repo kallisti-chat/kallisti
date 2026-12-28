@@ -9,6 +9,19 @@ import (
 	"time"
 )
 
+// newWebServer is the web listener's server. It has no ReadTimeout or
+// WriteTimeout: those cover a whole request, and would cut slow uploads,
+// downloads and the agent API's event streams.
+func newWebServer(h http.Handler) *http.Server {
+	return &http.Server{
+		Handler:           nosniff(h),
+		ReadHeaderTimeout: 10 * time.Second,
+		// Between requests. Longer than a proxy keeps its unused connections
+		// (Caddy: 2 minutes), or it may send a request on one just closed here.
+		IdleTimeout: 3 * time.Minute,
+	}
+}
+
 // nosniff applies to all routes, including the mux's own redirects.
 func nosniff(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

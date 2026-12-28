@@ -1,7 +1,10 @@
 package main
 
 import (
+	"bufio"
 	"context"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -136,4 +139,123 @@ func TestHealth(t *testing.T) {
 	if got := get(); got != http.StatusServiceUnavailable {
 		t.Fatalf("closed database: got %d", got)
 	}
+}
+
+// Idle connections are closed; busy and upgraded ones are not.
+func TestIdleConnections(t *testing.T) {
+	var idle time.Duration // set below, before the server runs
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(http.ResponseWriter, *http.Request) {})
+	// A download and an event stream: a piece, a long silence once the client
+	// has it, the rest.
+	gotFirst := map[string]chan struct{}{"/download": make(chan struct{}), "/events": make(chan struct{})}
+	slow := func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/download" {
+			w.Header().Set("Content-Length", "10")
+		} else {
+			w.Header().Set("Content-Type", "text/event-stream")
+		}
+		io.WriteString(w, "first,")
+		if err := http.NewResponseController(w).Flush(); err != nil {
+			t.Errorf("flush: %v", err)
+		}
+		select {
+		case <-gotFirst[r.URL.Path]:
+			time.Sleep(2 * idle)
+			io.WriteString(w, "last")
+		case <-r.Context().Done():
+		}
+	}
+	mux.HandleFunc("/download", slow)
+	mux.HandleFunc("/events", slow)
+	mux.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
+		conn, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			return // the client's Dial fails
+		}
+		defer conn.CloseNow()
+		if kind, data, err := conn.Read(r.Context()); err == nil {
+			conn.Write(r.Context(), kind, data)
+		}
+	})
+
+	srv := newWebServer(mux)
+	if srv.IdleTimeout <= 2*time.Minute || srv.ReadTimeout != 0 || srv.WriteTimeout != 0 {
+		t.Errorf("idle %v, read %v, write %v", srv.IdleTimeout, srv.ReadTimeout, srv.WriteTimeout)
+	}
+	// Scaled, not set: without a timeout in newWebServer there is none here.
+	srv.IdleTimeout /= 1000
+	idle = srv.IdleTimeout
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	go srv.Serve(ln)
+	t.Cleanup(func() { srv.Close() }) // not defer: the subtests are parallel
+	url := "http://" + ln.Addr().String()
+
+	t.Run("idle", func(t *testing.T) {
+		t.Parallel()
+		conn, err := net.Dial("tcp", ln.Addr().String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close()
+		conn.SetDeadline(time.Now().Add(5 * time.Second))
+		start := time.Now() // before the server can start its idle timer
+		if _, err := io.WriteString(conn, "GET / HTTP/1.1\r\nHost: x\r\n\r\n"); err != nil {
+			t.Fatal(err)
+		}
+		br := bufio.NewReader(conn)
+		resp, err := http.ReadResponse(br, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		if _, err := io.Copy(io.Discard, resp.Body); err != nil || resp.Close {
+			t.Fatalf("not kept alive: close %v, err %v", resp.Close, err)
+		}
+		if _, err := br.ReadByte(); err != io.EOF {
+			t.Fatalf("want EOF from the server, got %v", err)
+		}
+		if d := time.Since(start); d < idle {
+			t.Fatalf("closed after %v", d)
+		}
+	})
+	for path, got := range gotFirst {
+		t.Run(path[1:], func(t *testing.T) {
+			t.Parallel()
+			client := &http.Client{Timeout: 5 * time.Second}
+			resp, err := client.Get(url + path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer resp.Body.Close()
+			first := make([]byte, len("first,"))
+			if _, err := io.ReadFull(resp.Body, first); err != nil {
+				t.Fatal(err)
+			}
+			close(got)
+			if rest, err := io.ReadAll(resp.Body); err != nil || string(first)+string(rest) != "first,last" {
+				t.Fatalf("got %q then %q, %v", first, rest, err)
+			}
+		})
+	}
+	t.Run("websocket", func(t *testing.T) {
+		t.Parallel()
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		conn, _, err := websocket.Dial(ctx, url+"/ws", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.CloseNow()
+		time.Sleep(2 * idle)
+		if err := conn.Write(ctx, websocket.MessageText, []byte("hello")); err != nil {
+			t.Fatal(err)
+		}
+		if _, data, err := conn.Read(ctx); err != nil || string(data) != "hello" {
+			t.Fatalf("echo: %q, %v", data, err)
+		}
+	})
 }
