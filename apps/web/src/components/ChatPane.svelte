@@ -2884,6 +2884,7 @@
     flex-direction: column;
     gap: 4px;
     min-width: 0;
+    overflow-wrap: anywhere;
   }
   .preview-site {
     font-size: 12px;
