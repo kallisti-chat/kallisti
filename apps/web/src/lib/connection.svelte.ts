@@ -73,7 +73,7 @@ import { texturesToFetch } from "./avatar";
 import type { SearchQuery } from "./search";
 import { reactRequest } from "./reactions";
 import { parseRef } from "./customEmoji";
-import { previewsRequest } from "./linkPreview";
+import { keepPreviews, previewsRequest, type PreviewSource } from "./linkPreview";
 import { fileLinksRequest } from "./fileLinks";
 import { bioRequest } from "./members";
 import { awayRequest, setStatusRequest, type CustomStatus, type Presence } from "./presence";
@@ -488,6 +488,10 @@ export const connect = (url: string, credentials: Credentials, audio: AudioConte
       if (ws.readyState !== WebSocket.OPEN) return;
       text = startSearch(text); // the old results go
       ws.send(searchRequest(query));
+    },
+    // The link cards of the connection this one replaces.
+    keepPreviews: (old: PreviewSource) => {
+      text = keepPreviews(text, old);
     },
     previews: (messages: number[]) => {
       if (ws.readyState === WebSocket.OPEN) ws.send(previewsRequest(messages));

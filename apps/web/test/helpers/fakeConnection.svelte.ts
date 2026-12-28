@@ -13,6 +13,7 @@ export const fakeConnection = (url: string) => {
   let loaded = $state.raw<Record<number, boolean>>({});
   const historyRequests: number[] = [];
   let aliveChecks = 0;
+  let previewsKept = 0;
   return {
     url,
     get state() {
@@ -43,7 +44,13 @@ export const fakeConnection = (url: string) => {
       textSettled = true;
     },
     get text() {
-      return { loaded };
+      return { loaded, messages: {}, previews: {} };
+    },
+    get previewsKept() {
+      return previewsKept;
+    },
+    keepPreviews() {
+      previewsKept++;
     },
     load(channel: number) {
       loaded = { ...loaded, [channel]: true };
