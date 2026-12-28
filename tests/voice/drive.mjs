@@ -41,10 +41,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // The microphone: an oscillator behind a gain the test turns up and down.
 // Devices are stubbed too (headless Chrome crashes on enumerateDevices).
+// On the prototype: Safari can drop the navigator.mediaDevices object and
+// make a new one, without what was set on it.
 const stubMicrophone = `
   const trace = window.__voiceTest;
   trace.micStage = 'installed';
-  const md = navigator.mediaDevices;
+  const md = MediaDevices.prototype;
   md.enumerateDevices = async () => [];
   md.getUserMedia = async () => {
     trace.micRequests++;
