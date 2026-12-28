@@ -1,11 +1,97 @@
-# Keeps the pinned GitHub Actions (commit SHAs, see the workflows) current:
-# one grouped pull request a week.
+# Weekly and grouped: one pull request per entry, and for npm and Cargo one
+# more for majors, so that a breaking one does not hold up the rest: eight
+# version updates open at most. Security updates come on top.
+# Green checks on a pull request do not cover everything: no workflow there
+# builds the images, runs the compose files or builds the desktop and phone
+# apps.
 version: 2
 updates:
+  # The pinned GitHub Actions (commit SHAs, see the workflows).
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
     groups:
       actions:
+        patterns: ["*"]
+
+  - package-ecosystem: gomod
+    directory: /server
+    schedule:
+      interval: weekly
+    groups:
+      go:
+        patterns: ["*"]
+
+  # The whole pnpm workspace, from its root.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      npm-major:
+        patterns: ["*"]
+        update-types: [major]
+    ignore:
+      # Tauri wants the same minor here and in Cargo.toml, and no check
+      # catches a mismatch: move both by hand, in one pull request.
+      - dependency-name: "@tauri-apps/*"
+        update-types:
+          ["version-update:semver-major", "version-update:semver-minor"]
+      # svelte-check needs the TypeScript 6 API in apps/web. This holds the
+      # TypeScript 7 of the other packages back too: raise that by hand.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: cargo
+    directory: /apps/desktop/src-tauri
+    schedule:
+      interval: weekly
+    groups:
+      cargo:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      cargo-major:
+        patterns: ["*"]
+        update-types: [major]
+    ignore:
+      # See @tauri-apps above.
+      - dependency-name: "tauri*"
+        update-types:
+          ["version-update:semver-major", "version-update:semver-minor"]
+      # Cargo.toml keeps these at the versions that Tauri and its plugins
+      # use: they move with Tauri.
+      - dependency-name: zbus
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "objc2*"
+        update-types:
+          ["version-update:semver-major", "version-update:semver-minor"]
+
+  - package-ecosystem: docker
+    directories: [/, /deploy/docker]
+    schedule:
+      interval: weekly
+    groups:
+      docker:
+        patterns: ["*"]
+    ignore:
+      # CI uses Node 24: move the workflows and the Dockerfile together.
+      - dependency-name: library/node
+        update-types: ["version-update:semver-major"]
+      # CI takes Go from server/go.mod: raise both together.
+      - dependency-name: library/golang
+        update-types:
+          ["version-update:semver-major", "version-update:semver-minor"]
+
+  # Caddy is also in deploy/docker/Dockerfile.caddy-dns01: merge its update
+  # there and here together.
+  - package-ecosystem: docker-compose
+    directory: /deploy
+    schedule:
+      interval: weekly
+    groups:
+      compose:
         patterns: ["*"]
