@@ -29,7 +29,7 @@ const Path = "/api/whip"
 
 // Handler serves Path: POST with the stream key as a Bearer token and an
 // SDP offer gives the answer and the session's URL (Location); DELETE on
-// that URL ends the stream.
+// that URL with the same account's key ends the stream.
 type Handler struct {
 	Settings webrtc.SettingEngine // see Settings
 	Hub      *stream.Hub
@@ -80,7 +80,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Accept-Post", "application/sdp")
 		w.WriteHeader(http.StatusNoContent)
 	case sub && r.Method == http.MethodDelete:
-		if s := h.take(id); s != nil {
+		if s := h.takeWithKey(id, streamKey(r)); s != nil {
 			s.close()
 			w.WriteHeader(http.StatusOK)
 		} else {
@@ -97,8 +97,7 @@ func (h *Handler) start(w http.ResponseWriter, r *http.Request) {
 	// The offer's deadline (see readOffer), also for an early refusal: else
 	// net/http waits for the unread rest of the body.
 	http.NewResponseController(w).SetReadDeadline(time.Now().Add(cmp.Or(h.OfferTimeout, offerTimeout)))
-	key, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	key = strings.TrimSpace(key)
+	key := streamKey(r)
 	name, ok := h.Account(key)
 	if !ok {
 		unauthorized(w)
@@ -159,6 +158,12 @@ func (h *Handler) start(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Length", strconv.Itoa(len(answer)))
 	w.WriteHeader(http.StatusCreated)
 	io.WriteString(w, answer)
+}
+
+// streamKey is the request's Bearer token.
+func streamKey(r *http.Request) string {
+	key, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	return strings.TrimSpace(key)
 }
 
 func unauthorized(w http.ResponseWriter) {
@@ -229,6 +234,25 @@ func (h *Handler) take(id string) *session {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	s := h.sessions[id]
+	delete(h.sessions, id)
+	return s
+}
+
+// takeWithKey is take for the key's account only: nil also for a session of
+// another account, so that a wrong key does not tell whether the id exists.
+// The key is looked up (in the database) before the lock: an id never comes
+// to mean another session.
+func (h *Handler) takeWithKey(id, key string) *session {
+	account, ok := h.Account(key)
+	if !ok {
+		return nil
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	s := h.sessions[id]
+	if s == nil || s.account != account {
+		return nil
+	}
 	delete(h.sessions, id)
 	return s
 }
