@@ -14,38 +14,44 @@ const (
 	defaultMaxUsers = 100
 	// Open TLS handshakes (before Authenticate), against connection floods.
 	maxPending = 500
+	// Those of one IP (IPv6: per /64), so that it cannot take them all. Many
+	// users behind one NAT may reconnect at the same time.
+	maxPendingPerIP = 50
 	// Server-list pings get replies without a session: a global limit keeps
 	// them from being used for reflection.
 	pingsPerSecond = 2000
 )
 
-// conns counts connections per IP and open handshakes.
+// conns counts connections per IP, and open handshakes per IP and in total.
 type conns struct {
-	mu      sync.Mutex
-	perIP   map[netip.Addr]int
-	pending int
+	mu           sync.Mutex
+	perIP        map[netip.Addr]int
+	pendingPerIP map[netip.Addr]int
+	pending      int
 }
 
-// add counts a new connection; maxPerIP 0 means no per-IP limit.
+// add counts a new connection; maxPerIP 0 means no limit on those per IP,
+// only on open handshakes.
 func (c *conns) add(ip netip.Addr, maxPerIP int) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.perIP == nil {
-		c.perIP = map[netip.Addr]int{}
+		c.perIP, c.pendingPerIP = map[netip.Addr]int{}, map[netip.Addr]int{}
 	}
 	key := clientip.Prefix(ip)
-	if (maxPerIP > 0 && c.perIP[key] >= maxPerIP) || c.pending >= maxPending {
+	if (maxPerIP > 0 && c.perIP[key] >= maxPerIP) || c.pending >= maxPending || c.pendingPerIP[key] >= maxPendingPerIP {
 		return false
 	}
 	c.perIP[key]++
+	c.pendingPerIP[key]++
 	c.pending++
 	return true
 }
 
-func (c *conns) authenticated() {
+func (c *conns) authenticated(ip netip.Addr) {
 	c.mu.Lock()
-	c.pending--
-	c.mu.Unlock()
+	defer c.mu.Unlock()
+	c.endHandshake(clientip.Prefix(ip))
 }
 
 func (c *conns) remove(ip netip.Addr, pending bool) {
@@ -56,8 +62,16 @@ func (c *conns) remove(ip netip.Addr, pending bool) {
 		delete(c.perIP, key)
 	}
 	if pending {
-		c.pending--
+		c.endHandshake(key)
 	}
+}
+
+// endHandshake takes one open handshake off the counts; c.mu is held.
+func (c *conns) endHandshake(key netip.Addr) {
+	if c.pendingPerIP[key]--; c.pendingPerIP[key] <= 0 {
+		delete(c.pendingPerIP, key)
+	}
+	c.pending--
 }
 
 func (s *Server) maxUsers() int {

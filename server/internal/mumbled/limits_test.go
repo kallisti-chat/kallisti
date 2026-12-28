@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"crypto/tls"
 	"encoding/binary"
+	"io"
 	"net"
 	"net/netip"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"google.golang.org/protobuf/encoding/protowire"
@@ -105,7 +107,7 @@ func TestConnectionCounts(t *testing.T) {
 	if !c.add(a, 2) || !c.add(a, 2) || c.add(a, 2) {
 		t.Fatal("per-IP limit")
 	}
-	c.authenticated()
+	c.authenticated(a)
 	c.remove(a, false)
 	c.remove(a, true)
 	if len(c.perIP) != 0 || c.pending != 0 {
@@ -126,6 +128,123 @@ func TestConnectionCounts(t *testing.T) {
 	if d.add(netip.MustParseAddr("10.9.9.9"), 0) {
 		t.Fatal("more open handshakes than the cap")
 	}
+	if len(d.pendingPerIP) != maxPending {
+		t.Fatalf("a refused connection was counted: %d addresses", len(d.pendingPerIP))
+	}
+}
+
+// One IPv6 /64, and IPv4 with its mapped form, share the open handshakes.
+func TestPendingCountsPerAddress(t *testing.T) {
+	other := netip.MustParseAddr("2001:db8:0:1::1")
+	for _, p := range [][2]string{{"2001:db8::1", "2001:db8::ffff:2"}, {"192.0.2.1", "::ffff:192.0.2.1"}} {
+		var c conns
+		x, y := netip.MustParseAddr(p[0]), netip.MustParseAddr(p[1])
+		for i := range maxPendingPerIP {
+			if !c.add([]netip.Addr{x, y}[i%2], 0) {
+				t.Fatalf("%v: refused connection %d", p, i)
+			}
+		}
+		if c.add(x, 0) || c.add(y, 0) {
+			t.Fatalf("%v: not counted together", p)
+		}
+		if !c.add(other, 0) {
+			t.Fatalf("%v: another /64 is refused", p)
+		}
+		c.remove(other, true)
+		c.authenticated(y)
+		if !c.add(x, 0) || c.add(x, 0) {
+			t.Fatalf("%v: a login did not free one place", p)
+		}
+		c.remove(x, false) // the one that logged in
+		for range maxPendingPerIP {
+			c.remove(y, true)
+		}
+		if len(c.perIP) != 0 || len(c.pendingPerIP) != 0 || c.pending != 0 {
+			t.Fatalf("%v: left over: %v %v pending %d", p, c.perIP, c.pendingPerIP, c.pending)
+		}
+	}
+}
+
+// pipeListener hands Serve pipes that claim any remote address: a test
+// host may have only one loopback address.
+type pipeListener chan net.Conn
+
+func (l pipeListener) Accept() (net.Conn, error) {
+	if c, ok := <-l; ok {
+		return c, nil
+	}
+	return nil, net.ErrClosed
+}
+
+func (l pipeListener) Close() error   { close(l); return nil }
+func (l pipeListener) Addr() net.Addr { return nil }
+
+func (l pipeListener) dial(t *testing.T, ip netip.Addr) net.Conn {
+	a, b := net.Pipe()
+	t.Cleanup(func() { a.Close() })
+	l <- fromConn{b, net.TCPAddrFromAddrPort(netip.AddrPortFrom(ip, 1))}
+	return a
+}
+
+type fromConn struct {
+	net.Conn
+	from net.Addr
+}
+
+func (c fromConn) RemoteAddr() net.Addr { return c.from }
+
+// In a synctest bubble, so the handshake timeout takes no real time.
+func TestOpenHandshakesPerAddress(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, err := New(Config{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ln := make(pipeListener)
+		go s.Serve(ln)
+		t.Cleanup(func() {
+			ln.Close()
+			s.Close()
+		})
+		a, b := netip.MustParseAddr("192.0.2.1"), netip.MustParseAddr("192.0.2.2")
+		// open checks a's open handshakes; no other address keeps any.
+		open := func(when string, n int) {
+			t.Helper()
+			synctest.Wait()
+			s.conns.mu.Lock()
+			defer s.conns.mu.Unlock()
+			if got := s.conns.pendingPerIP[a]; got != n || s.conns.pending != n {
+				t.Fatalf("%s: %d open from the address, %d in all, want %d", when, got, s.conns.pending, n)
+			}
+		}
+		var silent []net.Conn
+		for range maxPendingPerIP {
+			silent = append(silent, ln.dial(t, a))
+		}
+		over := ln.dial(t, a)
+		over.SetReadDeadline(time.Now().Add(time.Second))
+		if _, err := over.Read(make([]byte, 1)); err != io.EOF {
+			t.Fatalf("a handshake over the limit was not refused: %v", err)
+		}
+		open("after a refusal", maxPendingPerIP)
+		joined(t, startClient(t, ln.dial(t, b), 1, 5, "bob", ""))
+		joined(t, webClient(t, s, Origin{Host: a}, "webby")) // not counted
+		open("after other logins", maxPendingPerIP)
+
+		silent[0].Close()
+		open("after a close", maxPendingPerIP-1)
+		alice := joined(t, startClient(t, ln.dial(t, a), 1, 5, "alice", ""))
+		open("after a login", maxPendingPerIP-1)
+		startClient(t, ln.dial(t, a), 1, 5, "two words", "").expect(mumble.TypeReject)
+		open("after a reject", maxPendingPerIP-1)
+		time.Sleep(handshakeTimeout)
+		open("after the timeout", 0)
+		if n := len(s.conns.pendingPerIP); n != 0 {
+			t.Fatalf("%d addresses left in pendingPerIP", n)
+		}
+		alice.send(mumble.TypePing, &pb.Ping{})
+		alice.expect(mumble.TypePing) // still connected
+	})
 }
 
 func TestLoginFailuresCountIPv6Slash64s(t *testing.T) {
