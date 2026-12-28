@@ -3419,6 +3419,10 @@
     resize: none;
     outline: none;
   }
+  /* vh counts the space behind the keyboard too: keep messages in sight. */
+  :global(html[data-keyboard]) .composer textarea {
+    max-height: min(40vh, 200px);
+  }
   input::placeholder,
   .composer textarea::placeholder {
     color: var(--text-faint);
