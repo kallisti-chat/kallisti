@@ -86,15 +86,21 @@ describe("personal emoji in messages", () => {
   const html = (text: string) => sanitize(markdown(escapeHtml(text)), false, set);
   const img = (name: string, src: string, emoji: string) =>
     `<img class="emoji custom" draggable="false" title=":${name}:" alt=":${name}:" src="${src}" data-emoji="${emoji}">`;
+  // As the DOM writes it: jsdom 31 escapes < and > in attributes, 30 does not.
+  const written = (expected: string) => {
+    const div = document.createElement("div");
+    div.innerHTML = expected;
+    return div.innerHTML;
+  };
 
   it("are images for everyone, by image id", () => {
     expect(html("hi <:blob:7> <:other:12>")).toBe(
-      `hi ${img("blob", "https://chat.example/api/emoji/personal/7", "<:blob:7>")} ${img("other", "https://chat.example/api/emoji/personal/12", "<:other:12>")}`,
+      written(`hi ${img("blob", "https://chat.example/api/emoji/personal/7", "<:blob:7>")} ${img("other", "https://chat.example/api/emoji/personal/12", "<:other:12>")}`),
     );
   });
   it("next to server emoji of the same name", () => {
     expect(html(":party:<:party:8>")).toBe(
-      img("party", "https://chat.example/api/emoji/1", ":party:") + img("party", "https://chat.example/api/emoji/personal/8", "<:party:8>"),
+      written(img("party", "https://chat.example/api/emoji/1", ":party:") + img("party", "https://chat.example/api/emoji/personal/8", "<:party:8>")),
     );
   });
   it("are text when a moderator removed the image", () => {
