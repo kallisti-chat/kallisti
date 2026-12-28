@@ -197,7 +197,9 @@ func (b *Bridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer b.release(ip)
 
 	ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{
-		// The origin is checked above, against our own list.
+		// Any browser origin may connect (the library would refuse other
+		// sites and the apps). CookieOrigin decides if the session cookie
+		// counts; without an account the origin must pass OwnSite (below).
 		InsecureSkipVerify: true,
 		// Compression adds latency to voice.
 		CompressionMode: websocket.CompressionDisabled,
