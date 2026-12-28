@@ -4,6 +4,7 @@ import type { Credentials } from "./connection.svelte";
 import type { Drafts } from "./composer";
 import { certificateProblem, type CertificateProblem } from "./desktop";
 import { createPendingFiles, indexedDbStore } from "./pendingFiles";
+import type { PreviewSource } from "./linkPreview";
 import { loadPlace, placeKey, savePlace, type Place } from "./place";
 import { bridgeFailed } from "./desktop";
 import { busyName, loggedOut, lossNotice, nextDelay, QUIET_MS, readyToShow, refusedForGood, shouldReconnect } from "./reconnect";
@@ -19,7 +20,9 @@ export type SessionConnection = {
   readonly wasSynced: boolean;
   // The text side is known (text channels, or none: a plain Mumble server).
   readonly textSettled: boolean;
-  readonly text: { readonly loaded: Readonly<Record<number, boolean>> };
+  readonly text: { readonly loaded: Readonly<Record<number, boolean>> } & PreviewSource;
+  // Takes over the link cards of the connection it replaces.
+  keepPreviews: (old: PreviewSource) => void;
   requestHistory: (channel: number) => void;
   // Closes it at once when the server does not answer in time.
   checkAlive: (timeoutMs: number) => void;
@@ -207,6 +210,7 @@ export const createServerSession = <C extends SessionConnection>(deps: SessionDe
         }
         if (!readyToShow({ status: "synced", textSettled: next.textSettled, loaded: next.text.loaded }, view) && overdue !== next) return;
         untrack(() => {
+          if (connection) next.keepPreviews(connection.text);
           connection = next; // the client comes back where it was (place)
           attempt = null;
           attempts = busyTries = 0;

@@ -1,5 +1,5 @@
 import { withoutSpoilers } from "./markdown";
-import type { TextMessage } from "./textChannels";
+import type { TextMessage, TextState } from "./textChannels";
 
 // Link previews: the server fetches the first link of a message and sends a
 // card (image served by the server). null: the page has none.
@@ -26,5 +26,16 @@ export const previewsToAsk = (
     const link = firstLink(m.text);
     return !(m.id in known) && link && !skip(link) && !asked.has(previewKey(m));
   });
+
+// After a reconnect: the cards the old connection had, for messages with the
+// same text (else each card goes and comes back, and the list jumps).
+export type PreviewSource = Pick<TextState, "messages" | "previews">;
+export const keepPreviews = <T extends PreviewSource>(next: T, old: PreviewSource): T => {
+  const texts = new Map(Object.values(old.messages).flatMap((msgs) => msgs.map((m) => [m.id, m.text] as const)));
+  const kept = Object.values(next.messages).flatMap((msgs) =>
+    msgs.filter((m) => old.previews[m.id] && texts.get(m.id) === m.text).map((m) => [m.id, old.previews[m.id]] as const),
+  );
+  return { ...next, previews: { ...Object.fromEntries(kept), ...next.previews } };
+};
 
 export const previewsRequest = (messages: number[]) => JSON.stringify({ type: "previews", messages });

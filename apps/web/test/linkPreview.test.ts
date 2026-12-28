@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstLink, previewKey, previewsToAsk } from "../src/lib/linkPreview";
+import { firstLink, keepPreviews, previewKey, previewsToAsk } from "../src/lib/linkPreview";
 import { initialTextState, parseServerEvent, reduceText, type TextMessage } from "../src/lib/textChannels";
 
 const msg = (id: number, text: string): TextMessage => ({ id, channel: 1, author: "a", text, at: 1 });
@@ -27,6 +27,16 @@ describe("link previews", () => {
     expect(previewsToAsk(msgs, { 3: null }, asked)).toEqual([msgs[0]]);
     // Edited to another link: asked again.
     expect(previewsToAsk([msg(4, "now https://d.org")], {}, asked)).toEqual([msg(4, "now https://d.org")]);
+  });
+
+  it("a new connection keeps the cards of messages that did not change", () => {
+    const card = { url: "https://a.org", title: "A" };
+    const old = { messages: { 1: [msg(1, "https://a.org"), msg(2, "https://b.org"), msg(3, "https://c.org")] }, previews: { 1: card, 2: card, 3: null } };
+    const next = { ...initialTextState, messages: { 1: [msg(1, "https://a.org"), msg(2, "now https://d.org"), msg(3, "https://c.org"), msg(4, "https://e.org")] } };
+    expect(keepPreviews(next, old).previews).toEqual({ 1: card }); // the others are asked for
+    // What the new connection knows already is newer.
+    const newer = { ...card, title: "New" };
+    expect(keepPreviews({ ...next, previews: { 1: newer } }, old).previews).toEqual({ 1: newer });
   });
 
   it("an edit drops the old preview", () => {

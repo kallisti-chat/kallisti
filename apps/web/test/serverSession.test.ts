@@ -351,9 +351,11 @@ describe("a server session", () => {
     flushSync();
     expect(made[1]!.historyRequests).toEqual([5]);
     expect(session.connection).toBe(made[0]); // no messages yet
+    expect(made[1]!.previewsKept).toBe(0);
     made[1]!.load(5);
     flushSync();
     expect(session.connection).toBe(made[1]);
+    expect(made[1]!.previewsKept).toBe(1); // the link cards on screen stay
     expect(session.lost).toBe(false);
     session.dispose();
   });
