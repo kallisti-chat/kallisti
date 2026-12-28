@@ -45,6 +45,10 @@ updates:
       # TypeScript 7 of the other packages back too: raise that by hand.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+      # 17.0.2 does not find text-style emoji with skin tones (see DEVLOG.md).
+      # A later version may: test/emoji.test.ts in apps/web tells.
+      - dependency-name: "@twemoji/parser"
+        versions: ["17.0.2"]
 
   - package-ecosystem: cargo
     directory: /apps/desktop/src-tauri
