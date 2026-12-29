@@ -66,7 +66,7 @@ services:
       #     create_host_path: false
 
   caddy:
-    image: docker.io/library/caddy:2.11.7-alpine
+    image: docker.io/library/caddy:2.11.9-alpine
     restart: unless-stopped
     read_only: true
     security_opt:
