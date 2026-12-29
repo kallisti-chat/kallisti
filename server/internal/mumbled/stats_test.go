@@ -66,6 +66,7 @@ func TestVoiceOvertakesQueuedFrames(t *testing.T) {
 	if _, err := io.ReadFull(peer, got); err != nil || string(got) != "vab" {
 		t.Fatalf("got %q %v", got, err)
 	}
+	c.out <- nil // ends the writer
 }
 
 // The bridge keeps a suspended page for two minutes (bridge.Options
