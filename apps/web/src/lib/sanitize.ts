@@ -57,6 +57,8 @@ DOMPurify.addHook("afterSanitizeAttributes", (node) => {
 export const sanitize = (html: string, emoji = false, custom?: EmojiImages) => {
   if (!emoji && !custom) return DOMPurify.sanitize(html, CONFIG);
   const fragment = DOMPurify.sanitize(html, { ...CONFIG, RETURN_DOM_FRAGMENT: true });
+  // null (in the types since dompurify 3.5): it could not parse the input.
+  if (!fragment) return "";
   if (custom) addCustomEmojiImages(fragment, custom);
   if (emoji) addEmojiImages(fragment);
   const div = document.createElement("div");
