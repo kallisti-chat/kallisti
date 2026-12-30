@@ -198,10 +198,14 @@ export default {
     "生成新密钥、移除密钥、设置新密码或“在所有设备上退出登录”都会使旧密钥失效（以及使用它的直播）。",
 
   "settings.desktopNotifications": "桌面通知（提及和私信；各频道可在其菜单中设置）",
+  "settings.openNotifications": "仅在 Kallisti 打开时通知（提及和私信；各频道可在其菜单中设置）",
   "settings.pushNotifications": "在此设备上接收推送通知",
   "settings.pushHint": "Kallisti 关闭时也能收到提及和私信通知。通知只显示发送者和位置，不显示消息内容。",
   "settings.pushInstallHint":
     "要在此 iPhone 或 iPad 上接收推送通知：点击“共享”，然后点击“添加到主屏幕”，再从主屏幕打开 Kallisti（iOS 16.4 或更高版本）。",
+  "settings.pushIosAppHint":
+    "此应用暂不支持推送通知，网页版支持：在 Safari 中打开此服务器，点击“共享”，然后点击“添加到主屏幕”，再从主屏幕打开 Kallisti（iOS 16.4 或更高版本）。",
+  "settings.pushAndroidAppHint": "此应用暂不支持推送通知，网页版支持：请在浏览器中打开此服务器。",
   "settings.pushNotChanged": "浏览器未更改此设置。",
   "settings.sounds": "提示音",
   "settings.soundsHint": "在你将自己静音、关闭声音和开启声音时。",

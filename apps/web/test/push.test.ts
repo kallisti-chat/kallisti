@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { applicationServerKey, keyMatches, pushOwner, pushSupport, serverPushScope, subscriptionBody, syncPush, turnOffPush } from "../src/lib/push";
+import { applicationServerKey, keyMatches, pushOwner, pushSupport, serverPushScope, showsPush, subscriptionBody, syncPush, turnOffPush } from "../src/lib/push";
 import { clickTarget, noticeOf, windowFor } from "../src/lib/pushNotice";
 
-const env = { desktop: false, dev: false, serviceWorker: true, pushManager: true, notification: true, ios: false, standalone: false };
+const env = { desktop: false, dev: false, serviceWorker: true, pushManager: true, notification: true, ios: false, android: false, standalone: false };
 
 describe("pushSupport", () => {
   it("is there in browsers with service workers and the Push API", () => {
@@ -15,6 +15,17 @@ describe("pushSupport", () => {
     expect(pushSupport({ ...env, ios: true })).toBe("install");
   });
 
+  it("is there in Chrome on Android", () => {
+    expect(pushSupport({ ...env, android: true })).toBe("ok");
+  });
+
+  it("tells the phone apps apart from the desktop app: they have none yet", () => {
+    const app = { ...env, desktop: true, serviceWorker: false, pushManager: false, notification: false };
+    expect(pushSupport({ ...app, ios: true })).toBe("iosApp");
+    expect(pushSupport({ ...app, android: true })).toBe("androidApp");
+    expect(pushSupport(app)).toBe("none");
+  });
+
   it("is not there in the desktop app, in development, or without the APIs", () => {
     expect(pushSupport({ ...env, desktop: true })).toBe("none");
     expect(pushSupport({ ...env, dev: true })).toBe("none");
@@ -22,6 +33,23 @@ describe("pushSupport", () => {
     expect(pushSupport({ ...env, serviceWorker: false })).toBe("none");
     expect(pushSupport({ ...env, notification: false })).toBe("none");
     expect(pushSupport({ ...env, ios: true, standalone: true, pushManager: false })).toBe("none"); // older iOS
+  });
+});
+
+describe("showsPush", () => {
+  const account = { temporary: false };
+  it("is for accounts with a password, where there is something to say", () => {
+    for (const support of ["ok", "install", "iosApp", "androidApp"] as const)
+      expect(showsPush({ support, account, added: false })).toBe(true);
+    expect(showsPush({ support: "none", account, added: false })).toBe(false);
+  });
+
+  it("is not for guests, nor on added servers", () => {
+    for (const support of ["ok", "install", "iosApp", "androidApp"] as const) {
+      expect(showsPush({ support, account: { temporary: true }, added: false })).toBe(false);
+      expect(showsPush({ support, account: undefined, added: false })).toBe(false);
+      expect(showsPush({ support, account, added: true })).toBe(false);
+    }
   });
 });
 

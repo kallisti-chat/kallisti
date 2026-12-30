@@ -165,6 +165,7 @@ export default {
   "client.logInToWrite": "Melde dich an oder erstelle ein Konto, um zu schreiben.",
 
   "client.notificationsUnsupported": "Dieser Browser hat keine Desktop-Benachrichtigungen.",
+  "client.notificationsUnsupportedPhone": "Dieser Browser kann keine Benachrichtigungen anzeigen.",
   "client.notificationsBlockedSystem": "Das System blockiert Benachrichtigungen für Kallisti (siehe Benachrichtigungseinstellungen des Systems).",
   "client.notificationsBlockedBrowser": "Der Browser blockiert Benachrichtigungen für diese Seite.",
   "client.pushNotAllowed": "Der Browser erlaubt keine Benachrichtigungen für diese Seite.",

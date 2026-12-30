@@ -119,7 +119,7 @@
   import { keepShown, moveOwn, ownView, pruned, shownBeside, toggleHidden, voiceBeside, type ChannelList, type ListKind } from "../lib/channelList";
   import { forgetPref, isMuted, mutedIds, notifies, prefOf, pushLists, setThreadPref, withoutMuted, withParents, type ChannelPref } from "../lib/channelPrefs";
   import { closeDirect, quietDirects, reopenDirect, togglePin, visibleDirects } from "../lib/directList";
-  import { browserPushSupport, syncPush, type PushPrefs } from "../lib/push";
+  import { browserPushSupport, showsPush, syncPush, type PushPrefs } from "../lib/push";
   import { previewKey, previewsToAsk } from "../lib/linkPreview";
   import { fileLinksToAsk, linkKey } from "../lib/fileLinks";
   import { shouldSendTyping, stoppedTyping, typed, typingNames, typingText, type Typers } from "../lib/typing";
@@ -988,7 +988,7 @@
   // this session, the quiet chats (see pushLists) and the blocked users
   // (as a string: the same prefs post nothing). A click on one in an open
   // window comes from the service worker.
-  const pushName = $derived(!pushSync && account && !account.temporary && browserPushSupport() !== "none" ? me?.name : undefined);
+  const pushName = $derived(showsPush({ support: browserPushSupport(), account, added: !!pushSync }) ? me?.name : undefined);
   const pushPrefsKey = $derived(
     JSON.stringify({
       ...pushLists(channelPrefs.value, connection.httpBase, Object.keys(text.directs).map(Number), muteNow),

@@ -5,7 +5,7 @@
   import ProfilePicture from "./ProfilePicture.svelte";
   import EmojiList from "./EmojiList.svelte";
   import { BIO_MAX, bioToSave } from "../lib/bio";
-  import { notifier, permissionNote, type Permission } from "../lib/notify";
+  import { deviceNotifications, notifier, permissionNote, type Permission } from "../lib/notify";
   import { browserPushSupport, pushIsOn, turnOffPush, turnOnPush, type PushPrefs } from "../lib/push";
   import { needsReauth, type AccountActions } from "../lib/accounts";
   import { handleHost } from "../lib/fedi";
@@ -196,9 +196,11 @@
     if (event.code !== "Escape") onChange({ pttKey: event.code });
     recordingKey = false;
   };
+  // The notifications while Kallisti is open (see lib/notify).
+  const openKind = deviceNotifications();
   // Not granted after asking: blocked (or the prompt was dismissed).
-  const blockedNote = (p: Permission) => permissionNote(p === "unsupported" ? p : "denied", isDesktop());
-  let notificationNote = $state<string | null>(permissionNote(notifier().permission(), isDesktop()));
+  const blockedNote = (p: Permission) => permissionNote(p === "unsupported" ? p : "denied", isDesktop(), openKind === "phone");
+  let notificationNote = $state<string | null>(permissionNote(notifier().permission(), isDesktop(), openKind === "phone"));
 </script>
 
 <svelte:window onkeydowncapture={recordKey} />
@@ -597,24 +599,26 @@
         <p class="hint">{t("settings.playbackBufferHint")}</p>
       </div>
     {:else if id === "notifications"}
-      <label class="check">
-        <input
-          type="checkbox"
-          checked={settings.notifications}
-          onchange={async (e) => {
-            const box = e.currentTarget;
-            const n = notifier();
-            let [on, permission] = [box.checked, n.permission()];
-            if (on && permission !== "granted" && permission !== "unsupported") permission = await n.request();
-            on &&= permission === "granted";
-            notificationNote = on || !box.checked ? null : blockedNote(permission);
-            box.checked = on;
-            onChange({ notifications: on });
-          }}
-        />
-        <span>{t("settings.desktopNotifications")}</span>
-        {#if notificationNote}<span class="hint warn" role="status">{notificationNote}</span>{/if}
-      </label>
+      {#if openKind !== "none"}
+        <label class="check">
+          <input
+            type="checkbox"
+            checked={settings.notifications}
+            onchange={async (e) => {
+              const box = e.currentTarget;
+              const n = notifier();
+              let [on, permission] = [box.checked, n.permission()];
+              if (on && permission !== "granted" && permission !== "unsupported") permission = await n.request();
+              on &&= permission === "granted";
+              notificationNote = on || !box.checked ? null : blockedNote(permission);
+              box.checked = on;
+              onChange({ notifications: on });
+            }}
+          />
+          <span>{t(openKind === "phone" ? "settings.openNotifications" : "settings.desktopNotifications")}</span>
+          {#if notificationNote}<span class="hint warn" role="status">{notificationNote}</span>{/if}
+        </label>
+      {/if}
       {#if push && pushSupport === "ok"}
         <label class="check">
           <input type="checkbox" checked={pushOn} disabled={pushSave.busy} onchange={(e) => setPush(e.currentTarget)} />
@@ -624,6 +628,10 @@
         </label>
       {:else if push && pushSupport === "install"}
         <p class="hint">{t("settings.pushInstallHint")}</p>
+      {:else if push && pushSupport === "iosApp"}
+        <p class="hint">{t("settings.pushIosAppHint")}</p>
+      {:else if push && pushSupport === "androidApp"}
+        <p class="hint">{t("settings.pushAndroidAppHint")}</p>
       {/if}
       <label class="check">
         <input type="checkbox" checked={settings.sounds} onchange={(e) => onChange({ sounds: e.currentTarget.checked })} />

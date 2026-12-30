@@ -61,6 +61,7 @@ export default {
   "sidebar.notifications": "Benachrichtigungen",
   "sidebar.sameAsChannel": "Wie der Kanal",
   "sidebar.desktopNotificationsOff": "Desktop-Benachrichtigungen sind aus (Einstellungen).",
+  "sidebar.openNotificationsOff": "Benachrichtigungen, solange Kallisti geöffnet ist, sind aus (Einstellungen).",
   "sidebar.stopRecording": "Aufnahme beenden",
   "sidebar.recordChannel": "Kanal aufnehmen",
   "sidebar.membersMenu": "Mitglieder…",

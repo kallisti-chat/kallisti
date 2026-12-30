@@ -65,6 +65,7 @@ export default {
   "sidebar.notifications": "Notifications",
   "sidebar.sameAsChannel": "Comme le salon",
   "sidebar.desktopNotificationsOff": "Les notifications de bureau sont désactivées (Paramètres).",
+  "sidebar.openNotificationsOff": "Les notifications quand Kallisti est ouvert sont désactivées (Paramètres).",
   "sidebar.stopRecording": "Arrêter l'enregistrement",
   "sidebar.recordChannel": "Enregistrer le salon",
   "sidebar.membersMenu": "Membres…",

@@ -198,10 +198,14 @@ export default {
     "Ein neuer Schlüssel, das Entfernen, ein neues Passwort oder „Überall abmelden“ stoppen den alten Schlüssel (und einen Stream, der ihn nutzt).",
 
   "settings.desktopNotifications": "Desktop-Benachrichtigungen (Erwähnungen und Direktnachrichten; pro Kanal in seinem Menü)",
+  "settings.openNotifications": "Benachrichtigungen nur, solange Kallisti geöffnet ist (Erwähnungen und Direktnachrichten; pro Kanal in seinem Menü)",
   "settings.pushNotifications": "Push-Benachrichtigungen auf diesem Gerät",
   "settings.pushHint": "Erwähnungen und Direktnachrichten auch, wenn Kallisti geschlossen ist. Sie zeigen wer und wo, nicht die Nachricht.",
   "settings.pushInstallHint":
     "Für Push-Benachrichtigungen auf diesem iPhone oder iPad: Tippe auf Teilen, dann „Zum Home-Bildschirm“, und öffne Kallisti von dort (iOS 16.4 oder neuer).",
+  "settings.pushIosAppHint":
+    "Diese App hat noch keine Push-Benachrichtigungen. Die Webversion hat sie: Öffne diesen Server in Safari, tippe auf Teilen, dann „Zum Home-Bildschirm“, und öffne Kallisti von dort (iOS 16.4 oder neuer).",
+  "settings.pushAndroidAppHint": "Diese App hat noch keine Push-Benachrichtigungen. Die Webversion hat sie: Öffne diesen Server in deinem Browser.",
   "settings.pushNotChanged": "Der Browser hat es nicht geändert.",
   "settings.sounds": "Töne",
   "settings.soundsHint": "Wenn du dich stummschaltest oder den Ton aus- und wieder einschaltest.",

@@ -206,11 +206,15 @@ export default {
 
   "settings.desktopNotifications":
     "Notifications de bureau (mentions et messages privés ; par salon dans son menu)",
+  "settings.openNotifications": "Notifications seulement quand Kallisti est ouvert (mentions et messages privés ; par salon dans son menu)",
   "settings.pushNotifications": "Notifications push sur cet appareil",
   "settings.pushHint":
     "Mentions et messages privés, même quand Kallisti est fermé. Elles disent qui et où, pas le message.",
   "settings.pushInstallHint":
     "Pour les notifications push sur cet iPhone ou iPad : touche Partager, puis « Sur l'écran d'accueil », et ouvre Kallisti depuis là (iOS 16.4 ou plus récent).",
+  "settings.pushIosAppHint":
+    "Cette appli n'a pas encore de notifications push. La version web en a : ouvre ce serveur dans Safari, touche Partager, puis « Sur l'écran d'accueil », et ouvre Kallisti depuis là (iOS 16.4 ou plus récent).",
+  "settings.pushAndroidAppHint": "Cette appli n'a pas encore de notifications push. La version web en a : ouvre ce serveur dans ton navigateur.",
   "settings.pushNotChanged": "Le navigateur ne l'a pas changé.",
   "settings.sounds": "Sons",
   "settings.soundsHint": "Quand tu coupes ton micro ou te mets en sourdine, et quand tu rétablis le son.",

@@ -198,10 +198,14 @@ export default {
     "Una clave nueva, quitar la clave, una contraseña nueva o \"Cerrar sesión en todas partes\" anulan la clave anterior (y una transmisión que la use).",
 
   "settings.desktopNotifications": "Notificaciones de escritorio (menciones y mensajes directos; por canal en su menú)",
+  "settings.openNotifications": "Notificaciones solo mientras Kallisti está abierto (menciones y mensajes directos; por canal en su menú)",
   "settings.pushNotifications": "Notificaciones push en este dispositivo",
   "settings.pushHint": "Menciones y mensajes directos también mientras Kallisti está cerrado. Dicen quién y dónde, no el mensaje.",
   "settings.pushInstallHint":
     "Para recibir notificaciones push en este iPhone o iPad: toca Compartir, luego \"Añadir a pantalla de inicio\", y abre Kallisti desde allí (iOS 16.4 o posterior).",
+  "settings.pushIosAppHint":
+    "Esta app aún no tiene notificaciones push. La versión web sí: abre este servidor en Safari, toca Compartir, luego \"Añadir a pantalla de inicio\", y abre Kallisti desde allí (iOS 16.4 o posterior).",
+  "settings.pushAndroidAppHint": "Esta app aún no tiene notificaciones push. La versión web sí: abre este servidor en tu navegador.",
   "settings.pushNotChanged": "El navegador no lo cambió.",
   "settings.sounds": "Sonidos",
   "settings.soundsHint": "Cuando te silencias o te ensordeces, y cuando dejas de ensordecerte.",

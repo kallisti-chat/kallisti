@@ -198,10 +198,14 @@ export default {
     "產生新金鑰、移除金鑰、設定新密碼或「登出所有裝置」都會讓舊金鑰失效（使用該金鑰的直播也會停止）。",
 
   "settings.desktopNotifications": "桌面通知（提及和私人訊息；個別頻道請在其選單中設定）",
+  "settings.openNotifications": "僅在 Kallisti 開啟時通知（提及和私人訊息；個別頻道請在其選單中設定）",
   "settings.pushNotifications": "這部裝置上的推播通知",
   "settings.pushHint": "Kallisti 關閉時也會收到提及和私人訊息。通知會顯示是誰、在哪裡，不會顯示訊息內容。",
   "settings.pushInstallHint":
     "要在這部 iPhone 或 iPad 上接收推播通知：點一下「分享」，再點「加入主畫面」，然後從那裡開啟 Kallisti（iOS 16.4 或更新版本）。",
+  "settings.pushIosAppHint":
+    "這個應用程式尚不支援推播通知，網頁版支援：在 Safari 開啟這個伺服器，點一下「分享」，再點「加入主畫面」，然後從那裡開啟 Kallisti（iOS 16.4 或更新版本）。",
+  "settings.pushAndroidAppHint": "這個應用程式尚不支援推播通知，網頁版支援：請在瀏覽器中開啟這個伺服器。",
   "settings.pushNotChanged": "瀏覽器沒有變更它。",
   "settings.sounds": "音效",
   "settings.soundsHint": "在你將自己靜音或拒聽，以及取消拒聽時。",

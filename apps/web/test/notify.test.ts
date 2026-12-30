@@ -4,13 +4,16 @@ import {
   nativeNotifier,
   nativePermission,
   notificationBody,
+  notificationsOffNote,
   notifier,
   notifierKind,
+  openNotifications,
   permissionNote,
   shouldNotify,
   tappedId,
   webNotifier,
 } from "../src/lib/notify";
+import { UA } from "./userAgents";
 
 const base = { enabled: true, permission: "granted" as NotificationPermission, visible: false, deaf: false, open: false };
 
@@ -79,8 +82,42 @@ describe("permissions", () => {
     expect(permissionNote("granted", false)).toBeNull();
     expect(permissionNote("default", true)).toBeNull();
     expect(permissionNote("unsupported", false)).toMatch(/browser has no/);
+    expect(permissionNote("unsupported", false, true)).toBe("This browser cannot show notifications.");
     expect(permissionNote("denied", false)).toMatch(/browser blocks/);
     expect(permissionNote("denied", true)).toMatch(/system/);
+  });
+});
+
+describe("openNotifications", () => {
+  const web = (ua: string, touch = 0) => openNotifications({ app: false, ua, touch });
+  const app = (ua: string, touch = 0) => openNotifications({ app: true, ua, touch });
+
+  it("has another name on phones and tablets", () => {
+    expect(app(UA.iphoneApp, 5)).toBe("phone");
+    expect(app(UA.ipadApp, 5)).toBe("phone"); // says it is a Mac
+    expect(app(UA.androidApp, 5)).toBe("phone");
+    expect(web(UA.iphoneSafari, 5)).toBe("phone"); // a tab, or on the home screen
+    expect(web(UA.firefoxAndroid, 5)).toBe("phone");
+  });
+
+  it("keeps its name on desktops", () => {
+    for (const ua of [UA.macApp, UA.windowsApp, UA.linuxApp]) expect(app(ua)).toBe("desktop");
+    expect(app(UA.windowsApp, 10)).toBe("desktop"); // a touch screen
+    expect(web(UA.chromeMac)).toBe("desktop");
+  });
+
+  it("is not there in Chrome on Android, which shows none from a page", () => {
+    expect(web(UA.chromeAndroid, 5)).toBe("none");
+    expect(web(UA.samsungInternet, 5)).toBe("none");
+  });
+});
+
+describe("notificationsOffNote", () => {
+  it("names the setting that is off, if there is one", () => {
+    expect(notificationsOffNote(true, "desktop")).toBeNull();
+    expect(notificationsOffNote(false, "desktop")).toBe("Desktop notifications are off (Settings).");
+    expect(notificationsOffNote(false, "phone")).toBe("Notifications while Kallisti is open are off (Settings).");
+    expect(notificationsOffNote(false, "none")).toBeNull();
   });
 });
 

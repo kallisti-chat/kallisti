@@ -165,6 +165,7 @@ export default {
   "client.logInToWrite": "登入或建立帳號後即可發言。",
 
   "client.notificationsUnsupported": "這個瀏覽器不支援桌面通知。",
+  "client.notificationsUnsupportedPhone": "這個瀏覽器無法顯示通知。",
   "client.notificationsBlockedSystem": "系統封鎖了 Kallisti 的通知（請見系統的通知設定）。",
   "client.notificationsBlockedBrowser": "瀏覽器封鎖了這個網站的通知。",
   "client.pushNotAllowed": "瀏覽器不允許這個網站傳送通知。",

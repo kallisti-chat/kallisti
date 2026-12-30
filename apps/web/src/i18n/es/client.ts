@@ -165,6 +165,7 @@ export default {
   "client.logInToWrite": "Inicia sesión o crea una cuenta para escribir.",
 
   "client.notificationsUnsupported": "Este navegador no tiene notificaciones de escritorio.",
+  "client.notificationsUnsupportedPhone": "Este navegador no puede mostrar notificaciones.",
   "client.notificationsBlockedSystem": "El sistema bloquea las notificaciones de Kallisti (consulta sus ajustes de notificaciones).",
   "client.notificationsBlockedBrowser": "El navegador bloquea las notificaciones de este sitio.",
   "client.pushNotAllowed": "El navegador no permite notificaciones de este sitio.",

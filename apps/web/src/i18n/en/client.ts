@@ -176,6 +176,7 @@ export default {
 
   // Notifications (lib/notify, lib/push).
   "client.notificationsUnsupported": "This browser has no desktop notifications.",
+  "client.notificationsUnsupportedPhone": "This browser cannot show notifications.",
   "client.notificationsBlockedSystem": "The system blocks notifications for Kallisti (see its notification settings).",
   "client.notificationsBlockedBrowser": "The browser blocks notifications for this site.",
   "client.pushNotAllowed": "The browser does not allow notifications for this site.",

@@ -61,6 +61,7 @@ export default {
   "sidebar.notifications": "通知",
   "sidebar.sameAsChannel": "チャンネルと同じ",
   "sidebar.desktopNotificationsOff": "デスクトップ通知はオフです (設定)。",
+  "sidebar.openNotificationsOff": "Kallisti を開いている間の通知はオフです (設定)。",
   "sidebar.stopRecording": "録音を停止",
   "sidebar.recordChannel": "チャンネルを録音",
   "sidebar.membersMenu": "メンバー…",
