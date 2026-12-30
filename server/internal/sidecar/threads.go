@@ -43,7 +43,7 @@ type wireThread struct {
 func toWireThread(t store.Thread) wireThread {
 	return wireThread{ID: t.ID, Channel: t.Parent, Start: t.Start, Name: t.Name, Author: t.Author, AuthorID: t.AuthorID,
 		At: t.CreatedAt.UnixMilli(), Last: t.LastAt.UnixMilli(), Replies: t.Replies, Archived: t.Archived,
-		Quote: &wireQuote{ID: t.Start, Author: t.StartAuthor, Text: shorten(t.StartText, 300)}}
+		Quote: &wireQuote{ID: t.Start, Author: t.StartAuthor, AuthorID: t.StartAuthorID, Text: shorten(t.StartText, 300)}}
 }
 
 func toWireThreads(ts []store.Thread) []wireThread {

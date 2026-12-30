@@ -64,9 +64,10 @@ type MessageSticker struct {
 
 // Quote is the message a reply answers (Author empty: deleted since).
 type Quote struct {
-	ID     int64
-	Author string
-	Text   string
+	ID       int64
+	Author   string
+	AuthorID *uint32 // see Message (nil too: deleted since)
+	Text     string
 	// A webhook's post: its name may be a user's (who is not answered).
 	Webhook bool
 	// Its first file, if any (the clients show a small picture of it).
@@ -883,7 +884,7 @@ func (s *Store) AddMessage(n NewMessage) (Message, error) {
 	var quote *Quote
 	if n.ReplyTo != 0 {
 		q := Quote{ID: n.ReplyTo}
-		err := tx.QueryRow(`SELECT author, text, webhook_id != 0 FROM messages WHERE id = ? AND channel_id = ?`, n.ReplyTo, n.ChannelID).Scan(&q.Author, &q.Text, &q.Webhook)
+		err := tx.QueryRow(`SELECT author, author_id, text, webhook_id != 0 FROM messages WHERE id = ? AND channel_id = ?`, n.ReplyTo, n.ChannelID).Scan(&q.Author, &q.AuthorID, &q.Text, &q.Webhook)
 		if err != nil {
 			return Message{}, errors.New("the message to answer is not in this channel")
 		}
@@ -1125,7 +1126,7 @@ func withUploads(q interface {
 }
 
 const messageSelect = `SELECT m.id, m.channel_id, m.author, m.verified, m.author_id, m.text, m.created_at, m.edited_at, m.pinned_at,
-		m.reply_to, r.author, r.text, COALESCE(r.webhook_id, 0) != 0, m.mention_all, m.no_ping, m.sticker_id, st.name, m.webhook_id, m.bot
+		m.reply_to, r.author, r.author_id, r.text, COALESCE(r.webhook_id, 0) != 0, m.mention_all, m.no_ping, m.sticker_id, st.name, m.webhook_id, m.bot
 	FROM messages m LEFT JOIN messages r ON r.id = m.reply_to LEFT JOIN stickers st ON st.id = m.sticker_id `
 
 func scanMessage(row interface{ Scan(...any) error }) (Message, error) {
@@ -1134,10 +1135,11 @@ func scanMessage(row interface{ Scan(...any) error }) (Message, error) {
 	var edited, pinned sql.NullInt64
 	var replyTo, authorID sql.NullInt64
 	var replyAuthor, replyText, stickerName sql.NullString
+	var replyAuthorID *uint32
 	var replyWebhook bool
 	var stickerID sql.NullInt64
 	if err := row.Scan(&m.ID, &m.ChannelID, &m.Author, &m.Verified, &authorID, &m.Text, &at, &edited, &pinned,
-		&replyTo, &replyAuthor, &replyText, &replyWebhook, &m.MentionAll, &m.NoPing, &stickerID, &stickerName, &m.Webhook, &m.Bot); err != nil {
+		&replyTo, &replyAuthor, &replyAuthorID, &replyText, &replyWebhook, &m.MentionAll, &m.NoPing, &stickerID, &stickerName, &m.Webhook, &m.Bot); err != nil {
 		return Message{}, err
 	}
 	if authorID.Valid {
@@ -1145,7 +1147,7 @@ func scanMessage(row interface{ Scan(...any) error }) (Message, error) {
 		m.AuthorID = &id
 	}
 	if replyTo.Valid {
-		m.Reply = &Quote{ID: replyTo.Int64, Author: replyAuthor.String, Text: replyText.String, Webhook: replyWebhook}
+		m.Reply = &Quote{ID: replyTo.Int64, Author: replyAuthor.String, AuthorID: replyAuthorID, Text: replyText.String, Webhook: replyWebhook}
 	}
 	if stickerID.Valid {
 		m.Sticker = &MessageSticker{ID: stickerID.Int64, Name: stickerName.String}

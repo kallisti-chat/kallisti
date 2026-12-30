@@ -52,12 +52,15 @@ The newest messages, oldest first; `limit` up to 100 (default 50).
 
 ```json
 {"messages": [{"id": 12017, "channel": 3, "author": "flghl", "verified": true,
-  "text": "…", "at": 1794771000000, "reply": {"id": 12001, "author": "kaia", "text": "…"}}],
+  "authorId": 7, "text": "…", "at": 1794771000000,
+  "reply": {"id": 12001, "author": "kaia", "authorId": 12, "text": "…"}}],
  "more": true}
 ```
 
 `at` and `edited` are Unix milliseconds; `bot` marks posts made with a
-token; files are in `uploads` (URLs relative to the server).
+token; files are in `uploads` (URLs relative to the server). `authorId`,
+also in `reply`, is the user id of a registered author (missing if there is
+none or it is not known).
 
 ### `POST /api/agent/channels/{id}/messages`
 

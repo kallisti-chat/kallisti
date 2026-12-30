@@ -24,6 +24,7 @@ type Thread struct {
 	Archived          bool
 	// The start message (StartAuthor empty: deleted since).
 	StartAuthor, StartText string
+	StartAuthorID          *uint32 // see Message
 }
 
 var ErrThreadExists = errors.New("this message has a thread")
@@ -53,14 +54,14 @@ const textOnly = `voice_channel IS NULL AND dm_low IS NULL AND id NOT IN (SELECT
 const threadSelect = `SELECT t.channel_id, t.parent_id, t.start_id, t.name, t.author, t.author_id, t.created_at, t.archived,
 		(SELECT count(*) FROM messages WHERE channel_id = t.channel_id),
 		coalesce((SELECT created_at FROM messages WHERE channel_id = t.channel_id ORDER BY id DESC LIMIT 1), t.created_at),
-		coalesce(s.author, ''), coalesce(s.text, '')
+		coalesce(s.author, ''), coalesce(s.text, ''), s.author_id
 	FROM threads t LEFT JOIN messages s ON s.id = t.start_id `
 
 func scanThread(row interface{ Scan(...any) error }) (Thread, error) {
 	var t Thread
 	var authorID sql.NullInt64
 	var created, last int64
-	err := row.Scan(&t.ID, &t.Parent, &t.Start, &t.Name, &t.Author, &authorID, &created, &t.Archived, &t.Replies, &last, &t.StartAuthor, &t.StartText)
+	err := row.Scan(&t.ID, &t.Parent, &t.Start, &t.Name, &t.Author, &authorID, &created, &t.Archived, &t.Replies, &last, &t.StartAuthor, &t.StartText, &t.StartAuthorID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Thread{}, ErrNotFound
 	}
