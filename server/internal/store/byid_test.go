@@ -62,3 +62,37 @@ func TestAuthorsAndReadMarksByNameAreMigrated(t *testing.T) {
 		t.Fatalf("marks %v", marks)
 	}
 }
+
+// A quote keeps its author's id when the user is gone, also after a
+// restart; an old message by a name nobody has gives none.
+func TestQuotesOfUsersWhoAreGone(t *testing.T) {
+	s := open(t)
+	s.EnsureChannels([]string{"general"})
+	at := time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC)
+	var replies []Message
+	for _, text := range []string{"with an id", "old"} {
+		m, _ := s.AddMessage(NewMessage{ChannelID: 1, Author: "gone", Verified: true, AuthorID: 6, Text: text, At: at})
+		r, err := s.AddMessage(NewMessage{ChannelID: 1, Author: "bob", Text: "re", At: at, ReplyTo: m.ID})
+		if err != nil || r.Reply.AuthorID == nil || *r.Reply.AuthorID != 6 {
+			t.Fatalf("new reply %+v %v", r.Reply, err)
+		}
+		replies = append(replies, r)
+	}
+	for _, q := range []string{
+		`UPDATE messages SET author_id = NULL WHERE text = 'old'`,
+		`CREATE TABLE mumble_users (id INTEGER PRIMARY KEY, name TEXT, name_key TEXT)`,
+	} {
+		if _, err := s.db.Exec(q); err != nil {
+			t.Fatal(q, err)
+		}
+	}
+	if err := migrate(s.db); err != nil {
+		t.Fatal(err)
+	}
+	if r, _ := s.MessageByID(replies[0].ID); r.Reply == nil || r.Reply.AuthorID == nil || *r.Reply.AuthorID != 6 {
+		t.Errorf("with an id: %+v", r.Reply)
+	}
+	if r, _ := s.MessageByID(replies[1].ID); r.Reply == nil || r.Reply.AuthorID != nil || r.Reply.Author != "gone" {
+		t.Errorf("old: %+v", r.Reply)
+	}
+}

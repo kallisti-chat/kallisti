@@ -584,11 +584,12 @@ type wireMsgSticker struct {
 // wireQuote is the start of the message a reply answers (author empty:
 // deleted since).
 type wireQuote struct {
-	ID      int64  `json:"id"`
-	Author  string `json:"author"`
-	Text    string `json:"text"`
-	Webhook bool   `json:"webhook,omitempty"` // a webhook's post (see store.Quote)
-	Image   string `json:"image,omitempty"`   // a small picture of its first file (see quoteImage)
+	ID       int64   `json:"id"`
+	Author   string  `json:"author"`
+	AuthorID *uint32 `json:"authorId,omitempty"` // as in wireMessage
+	Text     string  `json:"text"`
+	Webhook  bool    `json:"webhook,omitempty"` // a webhook's post (see store.Quote)
+	Image    string  `json:"image,omitempty"`   // a small picture of its first file (see quoteImage)
 }
 
 const quoteLength = 100
@@ -700,7 +701,7 @@ func (h *Hub) toWireFor(m store.Message, viewer *uint32) wireMessage {
 		w.Pinned = m.PinnedAt.UnixMilli()
 	}
 	if r := m.Reply; r != nil {
-		w.Reply = &wireQuote{ID: r.ID, Author: r.Author, Text: shorten(r.Text, quoteLength), Webhook: r.Webhook, Image: h.quoteImage(r.Upload)}
+		w.Reply = &wireQuote{ID: r.ID, Author: r.Author, AuthorID: r.AuthorID, Text: shorten(r.Text, quoteLength), Webhook: r.Webhook, Image: h.quoteImage(r.Upload)}
 	}
 	for _, u := range m.Uploads {
 		w.Uploads = append(w.Uploads, wireUpload{URL: h.fileURL(u, ""), Name: u.Name, Type: u.Type, Size: u.Size, Width: u.Width, Height: u.Height,
