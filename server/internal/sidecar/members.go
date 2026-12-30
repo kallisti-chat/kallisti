@@ -93,6 +93,7 @@ func (h *Hub) UserChanged(id uint32, name string) {
 		return
 	}
 	h.onlineChanged()
+	defer h.displayNamesChanged(id, name == "") // after the member event
 	if name == "" {
 		h.broadcast(map[string]any{"type": "member", "id": id, "gone": true})
 		return
