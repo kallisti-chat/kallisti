@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"unicode"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 func TestDisplay(t *testing.T) {
@@ -15,7 +17,7 @@ func TestDisplay(t *testing.T) {
 		"岩倉 玲音":                 "岩倉 玲音",
 		"لين":                   "لين", // right-to-left letters are fine, marks are not
 		"x":                     "x",
-		"@lain":                 "@lain",
+		"Mira Quartz (mira)":    "Mira Quartz (mira)",
 		"cat 🐈‍⬛":               "cat 🐈‍⬛",
 		"👩🏽‍🚀 space":            "👩🏽‍🚀 space",
 		"🏳️‍🌈":                  "🏳️‍🌈",
@@ -74,20 +76,37 @@ func TestAccents(t *testing.T) {
 	}
 }
 
-func TestAddresses(t *testing.T) {
+// An @ fakes a handle or an address, at any place.
+func TestNoAtSign(t *testing.T) {
 	for _, name := range []string{
+		"Mira Quartz @mira", "Mira Quartz (@mira)", "Mira Quartz ＠mira", "Mira Quartz (＠mira)", "Mira Quartz ﹫mira",
+		"@lain", "＠lain", "﹫lain", " @ lain", "@@lain", "lain@", "@", "＠", "lain @ work", "DJ@night", "you@me...", "a @ b. c", "@ a.b", "🐈@", "@\u0301a",
+		// Addresses on other servers.
 		"alice@chat.example.org", "Alice@Chat.Example.org", "@alice@chat.example.org", "\u0430lice@chat.example.org",
 		"alice＠chat．example．org", "alice @ chat.example.org", "I am alice@chat.example.org", "x@127.0.0.1:18799",
 		"岩倉@例え。jp", "alice@chat․example․org", "🐈@social.example",
 	} {
-		if _, why := Display(name); !strings.Contains(why, "address") {
-			t.Errorf("Display(%q): %q", name, why)
+		if got, why := Display(name); got != "" || why != "a display name cannot have an @ sign" {
+			t.Errorf("Display(%q) = %q, %q", name, got, why)
 		}
 	}
-	for _, name := range []string{"@lain", "lain @ work", "DJ@night", "Dr. Who", "chat.example.org", "you@me...", "a @ b. c", "@ a.b"} {
-		if _, why := Display(name); why != "" {
-			t.Errorf("Display(%q): %s", name, why)
+	for _, name := range []string{"Mira Quartz", "Mira Quartz (mira)", "Dr. Who", "chat.example.org", "lain at work"} {
+		if got, why := Display(name); got != name || why != "" {
+			t.Errorf("Display(%q) = %q, %q", name, got, why)
 		}
+	}
+	// Every character that becomes an @ or looks like one.
+	n := 0
+	for r := rune(0); r <= unicode.MaxRune; r++ {
+		if s := string(r); r != '@' && (strings.Contains(norm.NFKD.String(s), "@") || strings.Contains(lookalikes()[r], "@")) {
+			n++
+			if _, why := Display("lain " + s + "lain"); why == "" {
+				t.Errorf("%U passes", r)
+			}
+		}
+	}
+	if n < 2 {
+		t.Errorf("only %d characters like @", n)
 	}
 }
 

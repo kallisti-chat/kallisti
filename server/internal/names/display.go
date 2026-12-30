@@ -2,7 +2,6 @@ package names
 
 import (
 	_ "embed"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -24,14 +23,6 @@ const MaxDisplay = 32
 // maxAccents: so many marks may sit on one letter. Real scripts need up to
 // four; more of them would draw over the lines around the name.
 const maxAccents = 4
-
-// address: something like name@host.example, in a name's Looks (so also
-// with lookalike letters). Also with spaces, and with the ideographic dot
-// that hosts may have.
-var (
-	address = regexp.MustCompile(`[^\s@]\s*@\s*[^\s@]*[^\s@.]\.[^\s@.]`)
-	dots    = strings.NewReplacer("。", ".", "｡", ".")
-)
 
 const (
 	joiner   = 0x200D // zero-width joiner
@@ -67,7 +58,9 @@ func ignorable(r rune) bool {
 
 // Display is a display name as it is kept (NFC, single spaces), and why
 // it cannot be one, or "". Joiners and variation selectors are only
-// allowed in emoji, which need them; elsewhere they hide differences.
+// allowed in emoji, which need them; elsewhere they hide differences. An @
+// (or a character that looks like one) is for handles: "Lain @lain" would
+// pass for a name shown with its handle.
 func Display(raw string) (name, why string) {
 	if !utf8.ValidString(raw) || strings.ContainsFunc(raw, func(r rune) bool { return unicode.IsControl(r) || r == utf8.RuneError }) {
 		return "", "a display name cannot have control characters"
@@ -97,8 +90,8 @@ func Display(raw string) (name, why string) {
 	if tooManyAccents(name) {
 		return "", "a display name can have at most 4 accents on one letter"
 	}
-	if address.MatchString(Looks(dots.Replace(name))[0]) {
-		return "", "a display name cannot look like an address on another server"
+	if strings.Contains(skeleton(name, "l"), "@") { // not Looks: they drop one in front
+		return "", "a display name cannot have an @ sign"
 	}
 	return name, ""
 }

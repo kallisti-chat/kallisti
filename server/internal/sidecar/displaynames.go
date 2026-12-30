@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/text/unicode/norm"
+
 	"kallisti.chat/server/internal/mumble"
 	"kallisti.chat/server/internal/names"
 	"kallisti.chat/server/internal/store"
@@ -152,7 +154,8 @@ func (h *Hub) ownAccount(id mumble.Identity) (store.Account, bool) {
 // checkDisplayName is a requested display name as it is kept, or why the
 // account cannot have it. "" and the own handle: none.
 func (h *Hub) checkDisplayName(acc store.Account, raw string) (name, why string) {
-	if raw = strings.TrimSpace(raw); raw == "" || raw == acc.Name { // also a name@host
+	// Before the rules: a name@host has an @, which they refuse.
+	if raw = norm.NFC.String(strings.TrimSpace(raw)); raw == "" || raw == acc.Name {
 		return "", ""
 	}
 	if name, why = names.Display(raw); why != "" || name == acc.Name {

@@ -173,7 +173,7 @@ func TestRefusedDisplayNames(t *testing.T) {
 		"alice@chat.example.org", "\u0430lice@chat.example.org",
 		"admin", "ADMIN", "aDmIn", "ADMlN", "ADM\u0406N", "SuperUser", "m\u043ed", "Kallisti", "here", // reserved
 		"la\u200bin", "la\nin", "x\u202ey", strings.Repeat("a", 33), "\u3164", // not a name
-		"zoe@social.example", "e\u0301\u0301\u0301\u0301\u0301",
+		"Mira Quartz @mira", "Mira Quartz (@mira)", "Mira Quartz \uff20mira", "Mira Quartz \ufe6bmira", "@bob", "zoe@social.example", "e\u0301\u0301\u0301\u0301\u0301",
 	} {
 		setName(bob, name)
 		expectRefused(t, bob, name)
@@ -287,10 +287,20 @@ func TestDisplayNameOfARemoteAccount(t *testing.T) {
 	setName(alice, "lain")
 	expectRefused(t, alice, "a local handle")
 	setName(alice, "Alice@chat.example.org")
-	expectRefused(t, alice, "an address")
+	expectRefused(t, alice, "an @ sign")
 	setName(alice, "alice@chat.example.org") // the own handle: none
 	expectName(t, alice, 40, "", false)
 	setName(alice, "alice") // no account here has it
+	expectName(t, alice, 40, "alice", false)
+	setName(alice, "Alice (@alice)")
+	expectRefused(t, alice, "an @ sign")
+	setName(alice, " alice@chat.example.org ") // clears it
+	expectName(t, alice, 40, "", false)
+	setName(alice, "alice")
+	expectName(t, alice, 40, "alice", false)
+	setName(alice, "")
+	expectName(t, alice, 40, "", false)
+	setName(alice, "alice")
 	expectName(t, alice, 40, "alice", false)
 	say(t, h, alice, "hi")
 	hist, _ := h.store.History(h.channels[0].ID, 0, 1)
