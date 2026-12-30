@@ -351,6 +351,9 @@ type Hub struct {
 	// members online as last told, with their sessions (see members.go).
 	statusMu sync.Mutex
 	online   map[uint32]uint32
+	// How registered users are shown, as last told (see displaynames.go).
+	// Under statusMu too.
+	displayNames map[uint32]wireDisplayName
 	// Custom emoji (see emoji.go). Under mu; emojiMu: one reload at a time
 	// (also of personal emoji lists, see useremoji.go).
 	emoji   []wireEmoji
@@ -422,6 +425,9 @@ func (h *Hub) SetVoice(v Voice, publicBase string) {
 	if err := h.syncMirrors(0); err != nil {
 		slog.Error("text channel mirrors", "err", err)
 	}
+	h.statusMu.Lock()
+	defer h.statusMu.Unlock()
+	h.syncDisplayNames()
 }
 
 func (h *Hub) count() int {
@@ -730,7 +736,7 @@ func (h *Hub) toWireFor(m store.Message, viewer *uint32) wireMessage {
 type request struct {
 	RequestID     string           `json:"requestId"` // optional edit correlation (not a send nonce)
 	Type          string           `json:"type"`
-	Name          string           `json:"name"`       // create-channel, rename-channel; emoji-token, delete-emoji; the user-emoji requests
+	Name          string           `json:"name"`       // create-channel, rename-channel; emoji-token, delete-emoji; the user-emoji requests; set-display-name ("": none)
 	To            string           `json:"to"`         // rename-user-emoji: the new name
 	Channels      []int64          `json:"channels"`   // order-channels
 	Category      int64            `json:"category"`   // create-channel, set-category, rename-category, delete-category
@@ -942,6 +948,9 @@ func (c *Conn) dispatch(user mumble.Identity, req request) {
 		return
 	case "set-status":
 		c.setStatus(*id, req)
+		return
+	case "set-display-name":
+		c.setDisplayName(*id, req.Name)
 		return
 	case "set-channel-list":
 		c.setChannelList(*id, req.List)

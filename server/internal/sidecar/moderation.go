@@ -77,9 +77,13 @@ func (c *Conn) timedOut(id mumble.Identity, req request) bool {
 	}
 	until, ok := c.hub.voice.TimedOut(id.Session)
 	if ok && req.Type != "typing" {
-		c.sendError("you are timed out until " + until.UTC().Format("2006-01-02 15:04") + " UTC")
+		c.sendError(timedOutText(until))
 	}
 	return ok || c.channelTimedOut(id, req)
+}
+
+func timedOutText(until time.Time) string {
+	return "you are timed out until " + until.UTC().Format("2006-01-02 15:04") + " UTC"
 }
 
 func toWireTimeout(t Timeout) wireTimeout {

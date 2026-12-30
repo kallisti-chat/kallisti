@@ -27,6 +27,9 @@ func symbol(r rune) bool {
 		r >= 0x80 && r != utf8.RuneError && (isTextStyle(r) || unicode.Is(unicode.So, r))
 }
 
+// Symbol: a rune an emoji is made of (a skin tone, too).
+func Symbol(r rune) bool { return symbol(r) }
+
 // Normal is the fully qualified form (as in Unicode's emoji-test.txt),
 // so the same emoji is one reaction: the variation selector after symbols
 // that look like text without it, except before a skin tone. Custom emoji

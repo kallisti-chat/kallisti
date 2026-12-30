@@ -160,7 +160,7 @@ func (c *Conn) sendReady(id mumble.Identity, ready map[string]any) {
 	}
 	ready["statuses"], ready["ownStatus"] = c.hub.statuses(), view(st, c.hub.now())
 	if c.hub.voice != nil {
-		ready["online"] = c.hub.syncOnline(c)
+		ready["online"], ready["displayNames"] = c.hub.syncOnline(c), c.hub.displayNameList()
 	}
 	c.send(ready)
 	c.hub.syncStatuses(c, c) // also the account's other sessions: no longer all away

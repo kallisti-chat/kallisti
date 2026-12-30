@@ -8,7 +8,7 @@ import (
 )
 
 // readyFor is the state a client starts from (ready), without the live
-// parts that sendReady adds: statuses and who is online.
+// parts that sendReady adds: statuses, who is online and display names.
 func (h *Hub) readyFor(id mumble.Identity) map[string]any {
 	channels := h.channelsFor(id)
 	ready := map[string]any{"type": "ready", "channels": channels, "categories": h.categoriesFor(id, channels), "threads": h.threadsFor(id),
@@ -58,7 +58,7 @@ func (c *Conn) resendReady(id mumble.Identity) {
 	c.mu.Unlock()
 	ready["statuses"], ready["ownStatus"] = c.hub.statuses(), view(st, c.hub.now())
 	if c.hub.voice != nil {
-		ready["online"] = maps.Clone(c.hub.online)
+		ready["online"], ready["displayNames"] = maps.Clone(c.hub.online), c.hub.displayNameList()
 	}
 	c.send(ready)
 }
