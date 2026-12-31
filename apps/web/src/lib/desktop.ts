@@ -37,6 +37,9 @@ export const linuxAgent = (ua: string) => /Linux/.test(ua) && !/Android/.test(ua
 export const linuxApp = () => isDesktop() && linuxAgent(navigator.userAgent);
 // An Android user agent (the app's WebView).
 export const androidAgent = (ua: string) => /Android/.test(ua);
+// An iOS user agent (Safari, or the app's web view). touch: its touch
+// points; iPads say they are Macs, but have touch.
+export const iosAgent = (ua: string, touch: number) => /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && touch > 1);
 // The Android app.
 export const androidApp = () => isDesktop() && androidAgent(navigator.userAgent);
 

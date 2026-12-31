@@ -3,6 +3,7 @@
   import BottomSheet from "./BottomSheet.svelte";
   import Icon from "./Icon.svelte";
   import { t } from "../lib/i18n.svelte";
+  import { deviceNotifications, notificationsOffNote } from "../lib/notify";
   import { isMuted, levelOf, LEVELS, MUTE_FOR, mutedUntilText, muteUntil, type ChannelPref } from "../lib/channelPrefs";
 
   // Phones: what the chat header has on wide screens (topic, pins,
@@ -35,6 +36,7 @@
   } = $props();
 
   const id = $props.id();
+  const offNote = $derived(notify ? notificationsOffNote(notify.desktop, deviceNotifications()) : null);
   let sheet: BottomSheet | undefined = $state();
   let muting = $state(false);
   const dm = $derived(kind === "dm");
@@ -112,7 +114,7 @@
           {/each}
         {/if}
       </ul>
-      {#if !notify.direct && !notify.desktop}<p class="note">{t("sidebar.desktopNotificationsOff")}</p>{/if}
+      {#if !notify.direct && offNote}<p class="note">{offNote}</p>{/if}
     {/if}
   {/if}
 </BottomSheet>

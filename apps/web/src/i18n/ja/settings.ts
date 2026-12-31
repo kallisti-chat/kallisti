@@ -198,10 +198,14 @@ export default {
     "新しいキーの作成、キーの削除、新しいパスワード、「すべてのデバイスからログアウト」で古いキー (とそれを使っている配信) は停止します。",
 
   "settings.desktopNotifications": "デスクトップ通知 (メンションとダイレクトメッセージ。チャンネルごとの設定は各チャンネルのメニューから)",
+  "settings.openNotifications": "Kallisti を開いている間だけの通知 (メンションとダイレクトメッセージ。チャンネルごとの設定は各チャンネルのメニューから)",
   "settings.pushNotifications": "このデバイスでプッシュ通知を受け取る",
   "settings.pushHint": "Kallisti を閉じているときもメンションとダイレクトメッセージを通知します。通知には誰がどこで送ったかだけが表示され、メッセージ本文は表示されません。",
   "settings.pushInstallHint":
     "この iPhone や iPad でプッシュ通知を受け取るには、共有をタップし、「ホーム画面に追加」を選んで、そこから Kallisti を開いてください (iOS 16.4 以降)。",
+  "settings.pushIosAppHint":
+    "このアプリはまだプッシュ通知に対応していません。Web 版では利用できます。Safari でこのサーバーを開き、共有をタップし、「ホーム画面に追加」を選んで、そこから Kallisti を開いてください (iOS 16.4 以降)。",
+  "settings.pushAndroidAppHint": "このアプリはまだプッシュ通知に対応していません。Web 版では利用できます。ブラウザーでこのサーバーを開いてください。",
   "settings.pushNotChanged": "ブラウザーで変更されませんでした。",
   "settings.sounds": "サウンド",
   "settings.soundsHint": "ミュート、スピーカーミュート、スピーカーミュート解除のとき。",

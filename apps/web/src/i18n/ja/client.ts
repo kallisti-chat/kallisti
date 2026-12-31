@@ -165,6 +165,7 @@ export default {
   "client.logInToWrite": "書き込むにはログインするか、アカウントを作成してください。",
 
   "client.notificationsUnsupported": "このブラウザーはデスクトップ通知に対応していません。",
+  "client.notificationsUnsupportedPhone": "このブラウザーは通知を表示できません。",
   "client.notificationsBlockedSystem": "システムが Kallisti の通知をブロックしています (システムの通知設定を確認してください)。",
   "client.notificationsBlockedBrowser": "ブラウザーがこのサイトの通知をブロックしています。",
   "client.pushNotAllowed": "ブラウザーがこのサイトの通知を許可していません。",

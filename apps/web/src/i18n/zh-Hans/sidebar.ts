@@ -61,6 +61,7 @@ export default {
   "sidebar.notifications": "通知",
   "sidebar.sameAsChannel": "与频道相同",
   "sidebar.desktopNotificationsOff": "桌面通知已关闭（设置）。",
+  "sidebar.openNotificationsOff": "Kallisti 打开时的通知已关闭（设置）。",
   "sidebar.stopRecording": "停止录音",
   "sidebar.recordChannel": "频道录音",
   "sidebar.membersMenu": "成员…",

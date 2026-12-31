@@ -166,6 +166,7 @@ export default {
   "client.logInToWrite": "Connecte-toi ou crée un compte pour écrire.",
 
   "client.notificationsUnsupported": "Ce navigateur n'a pas de notifications de bureau.",
+  "client.notificationsUnsupportedPhone": "Ce navigateur ne peut pas afficher de notifications.",
   "client.notificationsBlockedSystem": "Le système bloque les notifications de Kallisti (voir ses paramètres de notification).",
   "client.notificationsBlockedBrowser": "Le navigateur bloque les notifications de ce site.",
   "client.pushNotAllowed": "Le navigateur n'autorise pas les notifications de ce site.",

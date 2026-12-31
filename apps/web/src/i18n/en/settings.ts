@@ -206,10 +206,16 @@ export default {
 
   // Notifications.
   "settings.desktopNotifications": "Desktop notifications (mentions and direct messages; per channel in its menu)",
+  // Its name on phones and tablets.
+  "settings.openNotifications": "Notifications only while Kallisti is open (mentions and direct messages; per channel in its menu)",
   "settings.pushNotifications": "Push notifications on this device",
   "settings.pushHint": "Mentions and direct messages also while Kallisti is closed. They say who and where, not the message.",
   "settings.pushInstallHint":
     "For push notifications on this iPhone or iPad: tap Share, then \"Add to Home Screen\", and open Kallisti from there (iOS 16.4 or later).",
+  // In our phone apps, in place of the push setting.
+  "settings.pushIosAppHint":
+    "This app has no push notifications yet. The web version has them: open this server in Safari, tap Share, then \"Add to Home Screen\", and open Kallisti from there (iOS 16.4 or later).",
+  "settings.pushAndroidAppHint": "This app has no push notifications yet. The web version has them: open this server in your browser.",
   "settings.pushNotChanged": "The browser did not change it.",
   "settings.sounds": "Sounds",
   "settings.soundsHint": "When you mute or deafen yourself, and undeafen.",

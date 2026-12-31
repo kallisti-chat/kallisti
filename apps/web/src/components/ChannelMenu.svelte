@@ -2,6 +2,7 @@
   import ContextMenu from "./ContextMenu.svelte";
   import { t } from "../lib/i18n.svelte";
   import type { Key } from "../i18n/en";
+  import { deviceNotifications, notificationsOffNote } from "../lib/notify";
   import { isMuted, levelOf, LEVELS, MUTE_FOR, mutedUntilText, muteUntil, type ChannelPref } from "../lib/channelPrefs";
 
   // Right-click menu of a channel, or of a direct chat (direct). Items show
@@ -101,6 +102,7 @@
     onClose();
   };
   const id = $props.id();
+  const offNote = $derived(notify ? notificationsOffNote(notify.desktop, deviceNotifications()) : null);
   type Noun = "conversation" | "thread" | "category" | "channel";
   const noun: Noun = $derived(direct ? "conversation" : thread ? "thread" : category ? "category" : "channel");
   // Whole texts per noun. Combinations the menu never shows (a direct
@@ -170,7 +172,7 @@
         <button class="choice" aria-pressed={levelOf(notify.pref) === level} onclick={act(() => onNotify({ level }))}>{t(label)}</button>
       {/each}
       {#if thread?.onInherit}<button onclick={act(thread.onInherit)}>{t("sidebar.sameAsChannel")}</button>{/if}
-      {#if !notify.desktop}<p class="none">{t("sidebar.desktopNotificationsOff")}</p>{/if}
+      {#if offNote}<p class="none">{offNote}</p>{/if}
     </div>
     {#if listed}<div class="sep"></div>{/if}
   {/if}

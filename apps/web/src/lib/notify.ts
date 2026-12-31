@@ -1,4 +1,4 @@
-import { isDesktop } from "./desktop";
+import { androidAgent, iosAgent, isDesktop } from "./desktop";
 import { htmlToText } from "./htmlText";
 import { t } from "./i18n.svelte";
 
@@ -28,6 +28,25 @@ export type NotifierKind = "native" | "web" | "none";
 export const notifierKind = (e: { desktop: boolean; web: boolean }): NotifierKind =>
   e.desktop ? "native" : e.web ? "web" : "none";
 
+// What the setting for these notifications is on this device: "desktop",
+// "phone" (phones and tablets: another name, it works only while Kallisti
+// is open), or "none": Chrome on Android and browsers made from it have
+// notifications only from service workers (see webNotifier), so the
+// setting could do nothing. Firefox there can show them.
+export type OpenNotifications = "desktop" | "phone" | "none";
+
+export const openNotifications = (e: { app: boolean; ua: string; touch: number }): OpenNotifications => {
+  if (androidAgent(e.ua)) return !e.app && /Chrome\//.test(e.ua) ? "none" : "phone";
+  return iosAgent(e.ua, e.touch) ? "phone" : "desktop";
+};
+
+export const deviceNotifications = () =>
+  openNotifications({ app: isDesktop(), ua: navigator.userAgent, touch: navigator.maxTouchPoints });
+
+// A channel's menu says when that setting is off (null: there is none).
+export const notificationsOffNote = (on: boolean, kind: OpenNotifications) =>
+  on || kind === "none" ? null : t(kind === "phone" ? "sidebar.openNotificationsOff" : "sidebar.desktopNotificationsOff");
+
 export type Permission = NotificationPermission | "unsupported";
 
 export type Notifier = {
@@ -41,9 +60,9 @@ export type Notifier = {
 export const nativePermission = (state: string): Permission =>
   state === "granted" || state === "denied" ? state : "default";
 
-export const permissionNote = (permission: Permission, desktop: boolean) =>
+export const permissionNote = (permission: Permission, desktop: boolean, phone = false) =>
   permission === "unsupported"
-    ? t("client.notificationsUnsupported")
+    ? t(phone ? "client.notificationsUnsupportedPhone" : "client.notificationsUnsupported")
     : permission !== "denied"
       ? null
       : desktop

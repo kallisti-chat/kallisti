@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { androidAgent, bridgeCheck, bridgeUrl, createVoiceService, certificateProblem, formatFingerprint, isKallisti, kallistiOrigin, kallistiSocket, linuxAgent, notKallisti, parseAddress, registerGlobalPtt, serverHint } from "../src/lib/desktop";
+import { androidAgent, bridgeCheck, bridgeUrl, createVoiceService, certificateProblem, formatFingerprint, iosAgent, isKallisti, kallistiOrigin, kallistiSocket, linuxAgent, notKallisti, parseAddress, registerGlobalPtt, serverHint } from "../src/lib/desktop";
+import { UA } from "./userAgents";
 
 describe("parseAddress", () => {
   it("reads host and optional port", () => {
@@ -107,6 +108,17 @@ describe("linuxAgent", () => {
     expect(linuxAgent("Mozilla/5.0 (Linux; Android 14; Pixel 8)")).toBe(false);
     expect(linuxAgent("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)")).toBe(false);
     expect(linuxAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64)")).toBe(false);
+  });
+});
+
+describe("iosAgent", () => {
+  it("knows iPhones, and iPads that say they are Macs", () => {
+    expect(iosAgent(UA.iphoneSafari, 5)).toBe(true);
+    expect(iosAgent(UA.iphoneApp, 5)).toBe(true);
+    expect(iosAgent(UA.ipadApp, 5)).toBe(true);
+    expect(iosAgent(UA.macApp, 0)).toBe(false);
+    expect(iosAgent(UA.windowsApp, 10)).toBe(false);
+    expect(iosAgent(UA.chromeAndroid, 5)).toBe(false);
   });
 });
 

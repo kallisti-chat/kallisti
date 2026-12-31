@@ -2,23 +2,26 @@
 // pushes mentions and direct messages to this browser, and a service
 // worker (sw.ts, at /sw.js) shows them. It is registered only while push
 // is on. A subscription belongs to one account on one server (owner).
-import { isDesktop } from "./desktop";
+import { androidAgent, iosAgent, isDesktop } from "./desktop";
 import { t } from "./i18n.svelte";
 import { localStore, safeGet, safeSet } from "./storage";
 
 // "install": iOS has push only for apps on the home screen (16.4+).
-export type PushSupport = "ok" | "install" | "none";
+// "iosApp", "androidApp": not in our phone apps yet, but on the web.
+export type PushSupport = "ok" | "install" | "iosApp" | "androidApp" | "none";
 
 export const pushSupport = (e: {
-  desktop: boolean;
+  desktop: boolean; // any of our apps (Tauri), on phones too
   dev: boolean; // Vite serves no /sw.js
   serviceWorker: boolean;
   pushManager: boolean;
   notification: boolean;
   ios: boolean;
+  android: boolean;
   standalone: boolean;
 }): PushSupport => {
-  if (e.desktop || e.dev) return "none";
+  if (e.desktop) return e.ios ? "iosApp" : e.android ? "androidApp" : "none";
+  if (e.dev) return "none";
   if (e.ios && !e.standalone) return "install";
   return e.serviceWorker && e.pushManager && e.notification ? "ok" : "none";
 };
@@ -30,10 +33,15 @@ export const browserPushSupport = (): PushSupport =>
     serviceWorker: "serviceWorker" in navigator,
     pushManager: "PushManager" in window,
     notification: "Notification" in window,
-    // iPads say they are Macs, but have touch.
-    ios: /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1),
+    ios: iosAgent(navigator.userAgent, navigator.maxTouchPoints),
+    android: androidAgent(navigator.userAgent),
     standalone: matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true,
   });
+
+// Who sees something about push in the settings: accounts with a password
+// (not guests), on the home server (an added server's push follows it).
+export const showsPush = (e: { support: PushSupport; account?: { temporary: boolean }; added: boolean }) =>
+  e.support !== "none" && !e.added && !!e.account && !e.account.temporary;
 
 // The server's VAPID key (base64url) as the Push API wants it.
 export const applicationServerKey = (key: string): Uint8Array<ArrayBuffer> => {
