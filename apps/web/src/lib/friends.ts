@@ -32,16 +32,17 @@ export const withFriend = (list: readonly Friend[], f: Friend): Friend[] =>
 export const withoutFriend = (list: readonly Friend[], origin: string, user: number): Friend[] => list.filter((f) => !same(f, origin, user));
 
 // What the client sees of one of its servers: who is online (user id to
-// session), where sessions are, and a voice channel's name (null: none to
-// show, such as the root).
+// session), where sessions are, a voice channel's name (null: none to
+// show, such as the root), and a user's picture (null: none).
 export type FriendServer = {
   origin: string;
   name: string;
   online: Online;
   users: Readonly<Record<number, { channelId: number }>>;
   voiceName: (id: number) => string | null;
+  picture: (user: number, session?: number) => string | null;
 };
-export type FriendRow = { friend: Friend; server: string | null; online: boolean; voice: string | null };
+export type FriendRow = { friend: Friend; server: string | null; online: boolean; voice: string | null; picture: string | null };
 
 // Where friends are, from the servers the user is connected to (nothing
 // else: no server tells another). Online ones first, each group in the
@@ -51,7 +52,13 @@ export const friendPresence = (list: readonly Friend[], servers: readonly Friend
     const s = servers.find((x) => x.origin === friend.origin);
     const session = s?.online[friend.user];
     const channel = session === undefined ? undefined : s!.users[session]?.channelId;
-    return { friend, server: s?.name ?? null, online: session !== undefined, voice: channel === undefined ? null : s!.voiceName(channel) };
+    return {
+      friend,
+      server: s?.name ?? null,
+      online: session !== undefined,
+      voice: channel === undefined ? null : s!.voiceName(channel),
+      picture: s?.picture(friend.user, session) ?? null,
+    };
   });
   return [...rows.filter((r) => r.online), ...rows.filter((r) => !r.online)];
 };

@@ -53,7 +53,8 @@
     statusOf?: (session: number) => UserStatus;
     inert?: boolean;
     // My friends from all my servers (see lib/friends), on top; those of
-    // this server (its origin: friendsHere) without the server's name.
+    // this server (its origin: friendsHere) without the server's name
+    // and @host.
     friends?: readonly FriendRow[];
     friendsHere?: string;
     onFriend?: (row: FriendRow, event: MouseEvent) => void;
@@ -133,12 +134,13 @@
       <ul aria-label={t("sidebar.friends")}>
         {#each friends as r (`${r.friend.origin} ${r.friend.user}`)}
           {@const elsewhere = r.friend.origin !== friendsHere}
-          {@const where = [elsewhere ? (r.server ?? new URL(r.friend.origin).host) : "", r.voice ? t("sidebar.friendInVoice", { channel: r.voice }) : ""].filter(Boolean).join(" · ")}
+          {@const name = elsewhere ? `${r.friend.name}@${new URL(r.friend.origin).host}` : r.friend.name}
+          {@const where = [elsewhere ? r.server : "", r.voice ? t("sidebar.friendInVoice", { channel: r.voice }) : ""].filter(Boolean).join(" · ")}
           <li>
             <button class="hover-row" class:offline={!r.online} onclick={(e) => onFriend(r, e)} oncontextmenu={(e) => onFriend(r, e)}>
-              <Avatar name={r.friend.name} size={32} status={r.online ? "online" : undefined} registered={!r.online} />
+              <Avatar name={r.friend.name} size={32} status={r.online ? "online" : undefined} src={r.picture} />
               <span class="who">
-                <span class="line"><span class="ellipsis"><UserName name={r.friend.name} /></span></span>
+                <span class="line"><span class="ellipsis" title={name}><UserName {name} /></span></span>
                 {#if where}<span class="custom ellipsis">{where}</span>{/if}
               </span>
             </button>

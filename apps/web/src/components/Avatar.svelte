@@ -5,7 +5,8 @@
   // The status dot and speaking ring are cut out of the background behind
   // the avatar: set --avatar-cutout to that color (default: sidebar).
   // status: the dot (none: no dot). src: this picture, not the user's by
-  // name (a webhook's post: the name may be anyone's).
+  // name (a webhook's post, a friend on another server: the name may be
+  // anyone's); null: none.
   let {
     name,
     size = 32,
@@ -13,12 +14,12 @@
     status = null,
     registered = false,
     src,
-  }: { name: string; size?: number; speaking?: boolean; status?: Presence | null; registered?: boolean; src?: string } = $props();
+  }: { name: string; size?: number; speaking?: boolean; status?: Presence | null; registered?: boolean; src?: string | null } = $props();
   // The user's picture, if the client knows one (see setAvatarPictures).
   const lookup = pictureFor();
   // A picture that did not load (no saved one): initials.
   let failed = $state<string | null>(null);
-  const found = $derived(src ?? lookup(name, registered));
+  const found = $derived(src === undefined ? lookup(name, registered) : src);
   const picture = $derived(found === failed ? null : found);
 </script>
 

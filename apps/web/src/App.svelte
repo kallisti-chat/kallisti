@@ -9,6 +9,7 @@
   import Connect from "./components/Connect.svelte";
   import AddServerDialog from "./components/AddServerDialog.svelte";
   import { createFriends } from "./lib/friends.svelte";
+  import { memberPicture } from "./lib/avatar";
   import { friendPresence, isFriend, type FriendServer } from "./lib/friends";
   import { dmLink } from "./lib/messageLink";
   import ServerRail, { type RailServer } from "./components/ServerRail.svelte";
@@ -555,7 +556,7 @@
     // A lost connection tells nothing (its last state is old).
     const view = (origin: string, c: Connection | null, name: string): FriendServer[] =>
       c && !c.closed
-        ? [{ origin, name, online: c.text.online, users: c.state.users, voiceName: (id) => (id === 0 ? null : (c.state.channels[id]?.name ?? null)) }]
+        ? [{ origin, name, online: c.text.online, users: c.state.users, voiceName: (id) => (id === 0 ? null : (c.state.channels[id]?.name ?? null)), picture: (user, session) => memberPicture({ ...c.text, users: c.state.users, httpBase: c.httpBase }, user, session) }]
         : [];
     return friendPresence(friends.list, [
       ...(homeFriends ? view(homeOrigin(), connection, railServers[0]?.name ?? t("client.homeServer")) : []),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptyUser, initialState, type ServerState } from "@kallisti/protocol";
-import { imageSize, imageType, onlinePicture, pictureLookup, pictureUrl, squareCrop, texturesToFetch } from "../src/lib/avatar";
+import { imageSize, imageType, memberPicture, onlinePicture, pictureLookup, pictureUrl, squareCrop, texturesToFetch } from "../src/lib/avatar";
 
 const bytes = (...b: number[]) => new Uint8Array(b);
 
@@ -67,6 +67,18 @@ describe("onlinePicture", () => {
     expect(onlinePicture(alice, null)).toBeNull();
     expect(onlinePicture({ ...alice, userId: null }, base)).toBeNull();
     expect(onlinePicture({ ...alice, textureHash: null }, base)).toBeNull();
+  });
+});
+
+describe("memberPicture", () => {
+  it("finds a member's picture by user id: the live one, else the saved one", () => {
+    const alice = { ...emptyUser(1), name: "alice", userId: 3, textureHash: "ab12" };
+    const server = { users: { 1: alice }, members: { 3: "alice", 4: "bob", 5: "carol" }, pictures: new Set([3, 4]), avatars: true, httpBase: "https://chat.example" };
+    expect(memberPicture(server, 3, 1)).toBe("https://chat.example/api/avatars/alice?v=ab12");
+    expect(memberPicture(server, 4)).toBe("https://chat.example/api/avatars/bob");
+    // Online in a channel we do not see.
+    expect(memberPicture(server, 4, 9)).toBe("https://chat.example/api/avatars/bob");
+    expect(memberPicture(server, 5)).toBeNull();
   });
 });
 
