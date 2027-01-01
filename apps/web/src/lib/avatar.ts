@@ -94,6 +94,8 @@ type Lookup = (name: string, registered?: boolean) => string | null;
 export const setAvatarPictures = (lookup: Lookup) => setContext(KEY, lookup);
 export const pictureFor = (): Lookup => getContext<Lookup | undefined>(KEY) ?? (() => null);
 
+const savedPicture = (httpBase: string, name: string) => `${httpBase}/api/avatars/${encodeURIComponent(name)}`;
+
 // online: pictures of online users by name (null: none). Registered users
 // who are offline: the server's saved picture, if they have one (saved:
 // their names, see pictureNames).
@@ -103,7 +105,7 @@ export const pictureLookup =
     online.has(name)
       ? online.get(name)!
       : registered && saved.has(name)
-        ? `${httpBase}/api/avatars/${encodeURIComponent(name)}`
+        ? savedPicture(httpBase, name)
         : null;
 
 // An online user's picture: the bytes we have, else a registered user's
@@ -117,6 +119,19 @@ export const onlinePicture = (u: User, http: string | null): string | null =>
     : http && u.userId !== null && u.textureHash
       ? `${http}/api/avatars/${encodeURIComponent(u.name)}?v=${u.textureHash}`
       : null;
+
+// A member's picture on a server, by user id (session: theirs, if online):
+// for users of other servers, whose names may be someone else's here.
+export const memberPicture = (
+  s: { users: Readonly<Record<number, User>>; members: Readonly<Record<number, string>>; pictures: ReadonlySet<number>; avatars: boolean; httpBase: string },
+  user: number,
+  session?: number,
+): string | null => {
+  const live = session === undefined ? undefined : s.users[session];
+  if (live) return onlinePicture(live, s.avatars ? s.httpBase : null);
+  const name = s.members[user];
+  return name !== undefined && s.pictures.has(user) ? savedPicture(s.httpBase, name) : null;
+};
 
 // Avatars known only by their hash, to fetch (all of them, see
 // blobsToFetch); overHttp: registered users' come over HTTP instead.

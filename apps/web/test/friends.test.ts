@@ -36,21 +36,22 @@ describe("friendPresence", () => {
       online: { 7: 12 },
       users: { 12: { channelId: 5 } },
       voiceName: (id: number) => (id === 5 ? "Games" : null),
+      picture: (user, session) => `b ${user} ${session}`,
     },
-    { origin: "https://c.example", name: "C", online: {}, users: {}, voiceName: () => null },
+    { origin: "https://c.example", name: "C", online: {}, users: {}, voiceName: () => null, picture: () => null },
   ];
 
   it("finds friends online on the user's servers, with the voice channel they are in", () => {
     const rows = friendPresence([carol, bob], servers);
     expect(rows).toEqual([
-      { friend: bob, server: "Bob's place", online: true, voice: "Games" },
-      { friend: carol, server: null, online: false, voice: null },
+      { friend: bob, server: "Bob's place", online: true, voice: "Games", picture: "b 7 12" },
+      { friend: carol, server: null, online: false, voice: null, picture: null },
     ]);
   });
 
   it("knows the server's name while offline, and no voice channel outside one", () => {
     const rows = friendPresence([{ origin: "https://c.example", user: 1, name: "d" }], servers);
-    expect(rows[0]).toEqual({ friend: { origin: "https://c.example", user: 1, name: "d" }, server: "C", online: false, voice: null });
+    expect(rows[0]).toEqual({ friend: { origin: "https://c.example", user: 1, name: "d" }, server: "C", online: false, voice: null, picture: null });
     const root = friendPresence([bob], [{ ...servers[0]!, voiceName: () => null }]);
     expect(root[0]!.voice).toBeNull();
   });
